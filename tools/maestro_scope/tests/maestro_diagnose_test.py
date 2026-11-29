@@ -1,0 +1,93 @@
+"""pytest suite for e2e/maestro/diagnose.py (#4106): the Star Swarm `drag-debug-starswarm` line
+(`drag #N a:.. mv:.. ...`) must be printed under "drag debug lines at failure:" for both
+Maestro layouts (1.39: hierarchy in the failed step's error; 2.x: a HIERARCHY artifact file)."""
+
+import importlib.util
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+MAESTRO = ROOT / "e2e" / "maestro"
+
+spec = importlib.util.spec_from_file_location("diagnose", MAESTRO / "diagnose.py")
+diagnose = importlib.util.module_from_spec(spec)
+sys.modules["diagnose"] = diagnose
+spec.loader.exec_module(diagnose)
+
+DRAG_LINE = "drag #3 a:180 s:2.89 mv:12 lastTx:385 end:529 ok:1 fin:0 x:313"
+
+
+def tree():
+    return {
+        "attributes": {},
+        "children": [
+            {
+                "attributes": {
+                    "resource-id": "starswarm-debug-shipx",
+                    "text": "ship-x: 313",
+                    "bounds": "[0,0][100,20]",
+                },
+                "children": [],
+            },
+            {
+                "attributes": {
+                    "resource-id": "drag-debug-starswarm",
+                    "text": DRAG_LINE,
+                    "bounds": "[0,20][600,40]",
+                },
+                "children": [],
+            },
+        ],
+    }
+
+
+def failed_entry(error):
+    return {
+        "command": {"assertConditionCommand": {"condition": {"visible": {"text": "ship-x"}}}},
+        "metadata": {"status": "FAILED", "error": error},
+    }
+
+
+def run(root, capsys):
+    diagnose.report(str(root))
+    return capsys.readouterr().out
+
+
+def drag_section(out):
+    return out.split("drag debug lines at failure:")[1].split("elements of interest")[0]
+
+
+def test_maestro_139_hierarchy_in_error(tmp_path, capsys):
+    d = tmp_path / "starswarm"
+    d.mkdir()
+    entries = [failed_entry({"message": "Assertion failed", "hierarchyRoot": tree()})]
+    (d / "commands-(edge-drag).json").write_text(json.dumps(entries))
+    section = drag_section(run(tmp_path, capsys))
+    assert "drag-debug-starswarm" in section
+    assert DRAG_LINE in section
+    assert "(none)" not in section
+
+
+def test_maestro_2x_hierarchy_artifact(tmp_path, capsys):
+    d = tmp_path / "starswarm" / "edge-drag"
+    d.mkdir(parents=True)
+    (d / "hierarchy-1.json").write_text(json.dumps(tree()))
+    entry = failed_entry({"message": "Assertion failed"})
+    entry["metadata"]["artifacts"] = [{"type": "HIERARCHY", "path": "hierarchy-1.json"}]
+    (d / "commands.json").write_text(json.dumps([entry]))
+    section = drag_section(run(tmp_path, capsys))
+    assert "drag-debug-starswarm" in section
+    assert DRAG_LINE in section
+    assert "(none)" not in section
+
+
+def test_line_matched_by_text_alone(tmp_path, capsys):
+    """iOS can drop the resource-id: the `drag #` text is still priority output."""
+    root = tree()
+    del root["children"][1]["attributes"]["resource-id"]
+    d = tmp_path / "starswarm"
+    d.mkdir()
+    entries = [failed_entry({"message": "x", "hierarchyRoot": root})]
+    (d / "commands-(edge-drag).json").write_text(json.dumps(entries))
+    assert DRAG_LINE in drag_section(run(tmp_path, capsys))

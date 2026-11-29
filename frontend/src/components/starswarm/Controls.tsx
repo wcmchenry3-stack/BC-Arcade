@@ -9,6 +9,12 @@ import type { GameCanvasHandle } from "./GameCanvas";
 import { CANVAS_W, CANVAS_H } from "../../game/starswarm/engine";
 import { applyDrag, clamp, DRAG_MAX_X, DRAG_MIN_X } from "../../game/starswarm/drag";
 import {
+  probeDragBegin,
+  probeDragChange,
+  probeDragEnd,
+  probeDragFinalize,
+} from "../../game/starswarm/dragProbe";
+import {
   endShipStuckSession,
   flushShipStuckReport,
   noteShipDragBegin,
@@ -152,9 +158,13 @@ export default function Controls({
           shipXAtDragStartRef.current = anchorX;
           anchorScaleRef.current = liveRef.current.scale;
           noteShipDragBegin(anchorX, liveRef.current.scale);
+          probeDragBegin(anchorX, liveRef.current.scale); // #4106, test builds only
         }
       })
-      .onChange((e) => dragTo(e.translationX, false))
+      .onChange((e) => {
+        if (activeDragRef.current) probeDragChange(e.translationX); // #4106, test builds only
+        dragTo(e.translationX, false);
+      })
       .onEnd((e, success) => {
         // #4079: the lift-off translation, which no move carries (see dragTo). Not on a
         // cancelled or failed gesture: there the finger's last position is not a command.
@@ -170,11 +180,14 @@ export default function Controls({
         activeDragRef.current = false;
         // #4079: the once-per-gesture check that every move was delivered
         noteShipDragEnd(e.translationX, canvasRef.current?.getState());
+        // #4106: what the gesture delivered, for the test-build overlay
+        probeDragEnd(e.translationX, success, canvasRef.current?.getPlayerX?.() ?? NaN);
       })
       .onFinalize((e) => {
         activeDragRef.current = false;
         // A no-op after onEnd; covers a gesture that is cancelled without one.
         noteShipDragEnd(e?.translationX ?? NaN, canvasRef.current?.getState());
+        probeDragFinalize(canvasRef.current?.getPlayerX?.() ?? NaN); // #4106: no-op after onEnd
       });
 
     // One step of the drag: the finger at `translationX` (screen px from where it went down).

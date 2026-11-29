@@ -11,7 +11,9 @@ with each step's view hierarchy in a separate file listed in the step's
 failure this prints, for every flow with a failed command:
 
   - the failed command and its error message;
-  - every drag debug overlay line (`drag-debug-*`, `drag-check:`, `drag #`), uncapped;
+  - every drag debug overlay line (`drag-debug-*`, `drag-check:`, `drag #`), uncapped; this
+    includes Star Swarm's `drag-debug-starswarm` line (`drag #N a:.. mv:.. end:.. ok:..`, what
+    the pan gesture received, #4106; format in game/starswarm/dragProbe.ts);
   - the elements in the failure-time view hierarchy whose resource-id or text
     matches IDS_OF_INTEREST / TEXT_OF_INTEREST, with their bounds (to calibrate
     the drag flows' percentage coordinates and see which labels Maestro
