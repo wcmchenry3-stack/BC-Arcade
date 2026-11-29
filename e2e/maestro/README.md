@@ -162,7 +162,10 @@ details" step (`e2e/maestro/diagnose.py`) prints the failed command, its error a
 the bounds of the drag-relevant elements in the failure-time hierarchy, plus the
 `maestro.log` tail; if a layout change moves the board, correct the percentages
 from those bounds. The full debug output is in the `maestro-android-results`
-artifact under `maestro-debug/`.
+artifact under `maestro-debug/`. Star Swarm's `edge-drag.yaml` has one more line there, `drag-debug-starswarm`
+(`drag #N a:<anchor> s:<scale> mv:<onChange count> lastTx:<last move> end:<onEnd translation> ok:<onEnd success> fin:<finalize without end> x:<ship X>`,
+#4106): what the pan gesture received, so a stuck ship can be told apart as lost moves, a lost lift
+or a gesture that ended without `onEnd`.
 
 **Drag coordinates are per platform.** The iOS simulator (402x874 pt) has a taller
 header than the pixel_6 (411x914 dp), so one percentage lands on different cards.
