@@ -18,6 +18,10 @@
  *   mv  onChange events while the drag was active     lastTx  last onChange translationX
  *   end translationX seen by onEnd (`-` if none)      ok   onEnd success flag (1/0, `-` if none)
  *   fin 1 when onFinalize ran with no onEnd before it x   commanded ship X after the gesture ended
+ *
+ * `x` is the canvas's commanded X (`getPlayerX`), read after onEnd's release step. Where the drag
+ * is ignored (Extraction) it stays where it was. The record is module-level: it outlives the
+ * screen, so a new session shows the previous session's last drag until its own first drag.
  */
 import { areTestHooksEnabled } from "../_shared/envFlags";
 
