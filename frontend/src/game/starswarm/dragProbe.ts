@@ -110,7 +110,7 @@ export function formatDragProbe(): string {
   );
 }
 
-/** Test-only: forget every drag. */
+/** @internal Test-only: forget every drag. */
 export function __resetDragProbeForTests(): void {
   probe.n = 0;
   probe.active = false;
