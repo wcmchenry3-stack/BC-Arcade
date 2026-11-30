@@ -11,8 +11,10 @@ workflows) and job-level `if:` conditions (a skipped job counts as passing).
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import pathlib
+import re
 
 import pytest
 import yaml
@@ -151,6 +153,12 @@ def test_nightly_tag_ruleset_bypass_is_actions_and_admins_only():
 
 
 def test_nightly_workflow_moves_the_protected_tag():
-    # The ruleset's include pattern must cover the tag nightly.yml moves.
+    # Every tag ref nightly.yml pushes must match the ruleset's include patterns and
+    # none of its exclude patterns.
     text = (WORKFLOWS / "nightly.yml").read_text(encoding="utf-8")
-    assert "refs/tags/nightly/last-green" in text
+    refs = set(re.findall(r"git push\b[^\n]*?(refs/tags/[\w./-]+)", text))
+    assert refs, "nightly.yml pushes no tag ref"
+    cond = _nightly_tags()["conditions"]["ref_name"]
+    for ref in refs:
+        assert any(fnmatch.fnmatchcase(ref, p) for p in cond["include"]), ref
+        assert not any(fnmatch.fnmatchcase(ref, p) for p in cond["exclude"]), ref

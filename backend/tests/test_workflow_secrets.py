@@ -64,7 +64,25 @@ def test_test_python_passes_only_its_declared_secrets():
         assert set(job["secrets"]) == {"DATABASE_URL", "JWT_PRIVATE_KEY", "JWT_PUBLIC_KEY"}
 
 
+SECRETLESS_CALL_SITES = {
+    ("ci.yml", "gate-main-source"),
+    ("ci.yml", "secret-scan"),
+    ("ci.yml", "lint-python"),
+    ("ci.yml", "lint-python-tools"),
+    ("ci.yml", "lint-frontend"),
+    ("ci.yml", "local-path-check"),
+    ("ci.yml", "test-frontend"),
+    ("ci.yml", "cve-python"),
+    ("ci.yml", "cve-frontend"),
+    ("ci.yml", "feedback-token-lint"),
+    ("ci.yml", "provenance-coverage"),
+    ("sync-main-to-dev.yml", "sync"),
+}
+
+
 def test_secretless_callees_get_no_secrets():
-    for f, j, job in _call_sites():
-        if any(n in job["uses"] for n in ("called-lint-", "called-cve-", "called-secret-scan")):
-            assert "secrets" not in job, f"{f}:{j}"
+    sites = {(f, j): job for f, j, job in _call_sites()}
+    missing = SECRETLESS_CALL_SITES - set(sites)
+    assert not missing, f"listed call sites not found: {sorted(missing)}"
+    for key in SECRETLESS_CALL_SITES:
+        assert "secrets" not in sites[key], key
