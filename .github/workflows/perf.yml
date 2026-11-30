@@ -1,9 +1,7 @@
 name: Performance Tests
 
 on:
-  # Nightly against production
-  schedule:
-    - cron: "0 6 * * *"
+  # No schedule of its own (#4059): nightly.yml calls this (see workflow_call below).
 
   # On-demand with configurable parameters
   workflow_dispatch:

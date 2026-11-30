@@ -490,7 +490,7 @@ mirroring broken (paired self-play must come out at exactly 50%). It is far too
 small to see balance drift.
 
 **Layer 2: scheduled calibration gate.** `.github/workflows/yacht-sim-gate.yml`
-runs nightly, on demand (`workflow_dispatch`, with an optional games
+runs in the nightly (`nightly.yml`, #4054), on demand (`workflow_dispatch`, with an optional games
 override), and on PRs that touch the AI, engine, oracle or gate. Its
 `bands` job runs the four `GATE_GROUPS` in parallel (Medium-vs-Easy was
 added by #2156); its `regret` job runs
@@ -616,7 +616,7 @@ real committed table) `regretOracle.test.ts`.
 | `blunder` | `> 5`                                                                    |
 
 **Run it** — lives in `ai.calibrate.test.ts`, gated behind `YACHT_SIM_FULL`,
-and runs nightly as the `regret` job of `yacht-sim-gate.yml`. Its games use
+and runs in the nightly as the `regret` job of `yacht-sim-gate.yml`. Its games use
 the harness's per-player streams (`tooling/yacht/streams.ts`):
 
 ```bash

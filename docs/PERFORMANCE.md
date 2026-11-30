@@ -100,9 +100,9 @@ To update thresholds, edit `backend/perf/thresholds.json` or `frontend/lighthous
 
 The `perf.yml` workflow runs:
 
-- **Nightly at 06:00 UTC** against the production Render URLs
+- **Nightly**, from `nightly.yml` (08:00 UTC; #4054, #4059: `perf.yml` has no schedule of its own), against the deployed dev backend
 - **On demand** via GitHub Actions → "Run workflow" (configurable URL, users, duration)
-- **From another workflow** via `workflow_call` (no caller today)
+- **From another workflow** via `workflow_call` (`nightly.yml` is the caller)
 
 To trigger manually:
 

@@ -181,7 +181,14 @@ def test_called_workflow_has_nightly_input_and_keeps_other_triggers(name):
         "required": False,
         "default": False,
     }
-    assert "workflow_dispatch" in on and "schedule" in on
+    # #4059: the nightly owns the schedule; the old per-workflow crons are gone.
+    assert "workflow_dispatch" in on
+    assert "schedule" not in on
+
+
+@pytest.mark.parametrize("name", ["zap-scan.yml", "security.yml"])
+def test_unrelated_weekly_scans_keep_their_schedule(name):
+    assert load(name)[True]["schedule"], name
 
 
 @pytest.mark.parametrize("name", sorted(CALLED_LOCAL - {"perf.yml"}))

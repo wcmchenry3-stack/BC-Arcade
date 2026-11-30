@@ -134,7 +134,7 @@ def test_known_red_smoke_legs_do_not_gate_prod_deploys() -> None:
     """Render's "After CI Checks Pass" waits for every check on a `main` commit.
     While the Maestro legs ran on push to main, a red or slow run blocked every
     prod deploy (#2522 sat undeployed). They run on PRs, manual dispatch and
-    a weekly schedule on `dev` instead, never on push (#2347, #2400)."""
+    the nightly's workflow_call instead, never on push (#2347, #2400, #4059)."""
     for name in ("mobile-smoke-ios.yml", "mobile-smoke-android.yml"):
         on = _load(WORKFLOWS / name)["on"]
         assert "push" not in on, f"{name} runs on push again - is it green now?"

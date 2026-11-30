@@ -18,8 +18,6 @@ name: Cascade Sim Gate
 # re-baseline: docs/TESTING.md ("Cascade sim") and docs/games/cascade.md.
 
 on:
-  schedule:
-    - cron: "15 8 * * *"
   workflow_dispatch:
     inputs:
       seeds:
