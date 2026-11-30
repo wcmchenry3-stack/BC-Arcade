@@ -679,6 +679,8 @@ jobs:
 
   detect-e2e-scope:
     name: Detect E2E scope
+    # Not on push to dev (#4060): the nightly owns the full suite on a pinned SHA. PRs and push to main unchanged.
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/dev') }}
     needs: [lint-python, lint-frontend, secret-scan, repo-hygiene]
     runs-on: ubuntu-latest
     outputs:
@@ -724,6 +726,8 @@ jobs:
 
   e2e:
     name: Playwright E2E
+    # Not on push to dev (#4060): the nightly owns the full suite on a pinned SHA. PRs and push to main unchanged.
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/dev') }}
     needs: [test-python, test-frontend, detect-e2e-scope]
     runs-on: ubuntu-24.04 # #3514: Playwright 1.58 does not support ubuntu26.04
     steps:
