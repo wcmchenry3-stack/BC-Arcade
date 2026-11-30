@@ -20,6 +20,7 @@ import { recordGhostCheck, recordGhostOffset } from "./dragDiagnostics";
 import { noteDragDebugDrop } from "./dragDebug";
 import {
   dragDebugTouchForCard,
+  dragDebugTouchTimings,
   dragDebugTouchIfEnabled,
   noteDragDebugTouch,
   noteDragDebugTouchJs,
@@ -549,6 +550,15 @@ export function DraggableCard({
       if (y > gc.maxFingerY) gc.maxFingerY = y;
     };
 
+    /** The touch probe's hold / burst for the unmeasured detail (#4113);
+     *  null (nothing added) while the overlay is off. */
+    const touchTimings = (c: typeof touchDebug) => {
+      "worklet";
+      if (!c || !c.on.value) return null;
+      const t = dragDebugTouchTimings(c.ui.value);
+      return { holdMs: t.holdMs, durMs: t.durMs };
+    };
+
     /** The check's result for the end hop; null when there is nothing to add
      *  (a fail already made its own hop, or no check ran). */
     const ghostSummary = (): GhostCheckSummary | null => {
@@ -579,6 +589,7 @@ export function DraggableCard({
           measures: s.measures,
           mountMs: s.mountSeenAt > 0 ? s.mountSeenAt - s.startedAt : -1,
           endMs: (noSample || s.endedAt === 0 ? Date.now() : s.endedAt) - s.startedAt,
+          ...touchTimings(touchDebug),
         };
       }
       return null;

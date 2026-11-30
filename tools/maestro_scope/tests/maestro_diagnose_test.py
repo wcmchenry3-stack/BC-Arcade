@@ -1,6 +1,7 @@
 """pytest suite for e2e/maestro/diagnose.py (#4106): the Star Swarm `drag-debug-starswarm` line
 (`drag #N a:.. mv:.. ...`) must be printed under "drag debug lines at failure:" for both
-Maestro layouts (1.39: hierarchy in the failed step's error; 2.x: a HIERARCHY artifact file)."""
+Maestro layouts (1.39: hierarchy in the failed step's error; 2.x: a HIERARCHY artifact file).
+"""
 
 import importlib.util
 import json
@@ -91,3 +92,54 @@ def test_line_matched_by_text_alone(tmp_path, capsys):
     entries = [failed_entry({"message": "x", "hierarchyRoot": root})]
     (d / "commands-(edge-drag).json").write_text(json.dumps(entries))
     assert DRAG_LINE in drag_section(run(tmp_path, capsys))
+
+
+GATE_TEXT = "System gesture gate timed out"
+GATE_LINE = (
+    "2026-11-30 10:15:02.123 Df GamingApp[1234:abcd] [com.apple.UIKit:Gesture] "
+    "System gesture gate timed out"
+)
+
+
+def _failed_flow(tmp_path, log_text):
+    d = tmp_path / "starswarm" / "edge-drag"
+    d.mkdir(parents=True)
+    entry = failed_entry({"message": "Assertion failed", "hierarchyRoot": tree()})
+    (d / "commands.json").write_text(json.dumps([entry]))
+    if log_text is not None:
+        (d / "logs").mkdir()
+        (d / "logs" / "device-simulator.log").write_text(log_text)
+
+
+def test_gate_timeout_lines_printed_with_timestamps_capped(tmp_path, capsys):
+    """#4113: the gate-timeout lines of the failed flow's device-simulator.log, capped."""
+    noise = "2026-11-30 10:15:01.000 Df GamingApp[1234:abcd] unrelated line\n"
+    lines = "".join(f"2026-11-30 10:15:0{i}.123 Df GamingApp[1] {GATE_TEXT}\n" for i in range(7))
+    _failed_flow(tmp_path, noise + lines)
+    out = run(tmp_path, capsys)
+    assert out.count(GATE_TEXT) == diagnose.GATE_MAX + 1  # the 5 lines and the header
+    # The last 5 (nearest the failure) are shown; the first 2 are not.
+    assert "10:15:06.123" in out and "10:15:02.123" in out
+    assert "10:15:01.123" not in out and "10:15:00.123" not in out
+    assert "unrelated line" not in out
+    assert "(7, last 5)" in out
+
+
+def test_no_gate_timeout_prints_nothing_extra(tmp_path, capsys):
+    _failed_flow(tmp_path, "2026-11-30 10:15:01.000 Df GamingApp[1] unrelated line\n")
+    assert "System gesture gate" not in run(tmp_path, capsys)
+
+
+def test_log_beside_commands_json_is_not_read(tmp_path, capsys):
+    """The real layout is <flow>/logs/device-simulator.log; a log elsewhere prints nothing."""
+    _failed_flow(tmp_path, None)
+    flow = tmp_path / "starswarm" / "edge-drag"
+    (flow / "device-simulator.log").write_text(GATE_LINE + "\n")
+    assert "System gesture gate" not in run(tmp_path, capsys)
+
+
+def test_missing_simulator_log_prints_nothing_extra(tmp_path, capsys):
+    _failed_flow(tmp_path, None)
+    out = run(tmp_path, capsys)
+    assert "System gesture gate" not in out
+    assert "drag debug lines at failure:" in out

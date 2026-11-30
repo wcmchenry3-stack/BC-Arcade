@@ -866,7 +866,9 @@ describe("rendered ghost vs finger: drag.ghostOffset (#3528)", () => {
       await p.start(g.ev(0, 5));
       await p.end(g.ev(10, 40), true);
       const text = ghostCrumbs().length ? getDragDebugResultText() : "";
-      expect(text).toMatch(/^drag-check: unmeasured notMounted a=1 m=0 mount=none end=\+\d+ms$/);
+      expect(text).toMatch(
+        /^drag-check: unmeasured notMounted a=1 m=0 mount=none end=\+\d+ms( hold=\S+ dur=\S+)?$/
+      );
       expect(text).toMatch(/drag-check: unmeasured.*/);
     });
 
@@ -1379,7 +1381,7 @@ describe("drag debug overlay result and frame path (#3529)", () => {
     await drag();
     // #3532: the line now says why (here the UI-side ref is still null).
     expect(getByTestId("drag-debug-result").props.children).toMatch(
-      /^drag-check: unmeasured noRef a=\d+ m=0 mount=none end=\+\d+ms$/
+      /^drag-check: unmeasured noRef a=\d+ m=0 mount=none end=\+\d+ms( hold=\S+ dur=\S+)?$/
     );
   });
 
