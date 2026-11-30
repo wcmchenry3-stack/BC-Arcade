@@ -1,10 +1,15 @@
 // #4069: on iOS an eager pooled player is built off the JS thread. acquireSound calls expo-audio's
 // async preload() and only creates the player once it resolves; createAudioPlayer is never called
-// synchronously at mount.
+// synchronously at mount, nor by a play() while the preload is pending.
 import { clearPreloadedSource, createAudioPlayer, preload } from "expo-audio";
 import { Platform } from "react-native";
-import { acquireSound, pooledPlayerCountForTests, type SoundHold } from "../soundPool";
-import { resetAudioSessionForTests } from "../audioSession";
+import {
+  acquireSound,
+  PENDING_PLAY_TIMEOUT_MS,
+  pooledPlayerCountForTests,
+  type SoundHold,
+} from "../soundPool";
+import * as audioSession from "../audioSession";
 
 interface MockPlayer {
   source: number;
@@ -55,10 +60,11 @@ const acquire = (source: number, volume = 1, lazy = false) => {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.useFakeTimers();
   mockPlayers.length = 0;
   preloads = [];
   holds = [];
-  resetAudioSessionForTests();
+  audioSession.resetAudioSessionForTests();
   Platform.OS = "ios";
   (preload as jest.Mock).mockImplementation(
     () =>
@@ -71,6 +77,7 @@ beforeEach(() => {
 afterEach(() => {
   holds.forEach((h) => h.release());
   Platform.OS = originalOS;
+  jest.useRealTimers();
 });
 
 describe("iOS eager acquire preloads off the JS thread (#4069)", () => {
@@ -85,6 +92,7 @@ describe("iOS eager acquire preloads off the JS thread (#4069)", () => {
     expect(createAudioPlayer).toHaveBeenCalledTimes(1);
     expect(mockPlayers[0]!.source).toBe(7);
     expect(mockPlayers[0]!.volume).toBe(0.4);
+    expect(mockPlayers[0]!.play).not.toHaveBeenCalled();
     expect(clearPreloadedSource).not.toHaveBeenCalled();
   });
 
@@ -106,65 +114,182 @@ describe("iOS eager acquire preloads off the JS thread (#4069)", () => {
     expect(mockPlayers[0]!.volume).toBe(0.25);
   });
 
-  it("stop() while pending is a no-op and creates nothing", () => {
+  it("the first play after the preloaded player is created skips the seek (already at 0)", async () => {
     const h = acquire(7);
+    preloads[0]!.resolve();
+    await flush();
+    expect(h.play(1)).toBe(true);
+    await flush();
+    expect(mockPlayers[0]!.seekTo).not.toHaveBeenCalled();
+    expect(mockPlayers[0]!.play).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("play() while the iOS preload is pending (#4069)", () => {
+  it("does not create the player; the queued play runs once the preload resolves", async () => {
+    const h = acquire(7, 1);
+    expect(h.play(0.5)).toBe(true);
+    expect(createAudioPlayer).not.toHaveBeenCalled();
+
+    preloads[0]!.resolve();
+    await flush();
+    expect(createAudioPlayer).toHaveBeenCalledTimes(1);
+    const p = mockPlayers[0]!;
+    expect(p.volume).toBe(0.5);
+    expect(p.seekTo).not.toHaveBeenCalled();
+    expect(p.play).toHaveBeenCalledTimes(1);
+  });
+
+  it("latest request wins: one play, with the last volume and offset", async () => {
+    const h = acquire(7, 1);
+    h.play(0.3);
+    h.play(0.6, 2);
+    preloads[0]!.resolve();
+    await flush();
+    const p = mockPlayers[0]!;
+    expect(p.play).toHaveBeenCalledTimes(1);
+    expect(p.seekTo).toHaveBeenCalledTimes(1);
+    expect(p.seekTo).toHaveBeenCalledWith(2);
+    expect(p.volume).toBe(0.6);
+  });
+
+  it("drops a queued play older than PENDING_PLAY_TIMEOUT_MS when the player is created", async () => {
+    const h = acquire(7);
+    h.play(1);
+    jest.advanceTimersByTime(PENDING_PLAY_TIMEOUT_MS);
+    preloads[0]!.resolve();
+    await flush();
+    expect(createAudioPlayer).toHaveBeenCalledTimes(1);
+    expect(mockPlayers[0]!.play).not.toHaveBeenCalled();
+  });
+
+  it("plays a queued request just inside PENDING_PLAY_TIMEOUT_MS", async () => {
+    const h = acquire(7);
+    h.play(1);
+    jest.advanceTimersByTime(PENDING_PLAY_TIMEOUT_MS - 1);
+    preloads[0]!.resolve();
+    await flush();
+    expect(mockPlayers[0]!.play).toHaveBeenCalledTimes(1);
+  });
+
+  it("stop() clears the queued play", async () => {
+    const h = acquire(7);
+    h.play(1);
     h.stop();
+    preloads[0]!.resolve();
+    await flush();
+    expect(createAudioPlayer).toHaveBeenCalledTimes(1);
+    expect(mockPlayers[0]!.play).not.toHaveBeenCalled();
+    expect(mockPlayers[0]!.pause).not.toHaveBeenCalled();
+  });
+
+  it("release clears the queued play: nothing is created or played", async () => {
+    const h = acquire(7);
+    h.play(1);
+    h.release();
+    preloads[0]!.resolve();
+    await flush();
     expect(createAudioPlayer).not.toHaveBeenCalled();
   });
 
-  it("release while pending: no player is created and the preloaded source is cleared", async () => {
+  it("a play queued by one hold is cleared by the last release, not by another hold's release", async () => {
+    const a = acquire(7);
+    acquire(7);
+    a.play(1);
+    a.release();
+    preloads[0]!.resolve();
+    await flush();
+    expect(mockPlayers[0]!.play).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("release while the iOS preload is pending (#4069)", () => {
+  it("creates no player and clears the preloaded source", async () => {
     const h = acquire(7);
     h.release();
     expect(pooledPlayerCountForTests()).toBe(0);
+    expect(clearPreloadedSource).toHaveBeenCalledWith(7);
     preloads[0]!.resolve();
     await flush();
     expect(createAudioPlayer).not.toHaveBeenCalled();
-    expect(clearPreloadedSource).toHaveBeenCalledWith(7);
+    // and again once the preload has cached its AVPlayer
+    expect(clearPreloadedSource).toHaveBeenCalledTimes(2);
   });
 
-  it("release then re-acquire while the first preload is pending: the cache is left for the new entry", async () => {
+  it("retains the audio session once and releases it exactly once", async () => {
+    const releaseFn = jest.fn();
+    const retain = jest.spyOn(audioSession, "retainAudioSession").mockReturnValue(releaseFn);
+    try {
+      const h = acquire(7);
+      h.release();
+      h.release();
+      preloads[0]!.resolve();
+      await flush();
+      expect(retain).toHaveBeenCalledTimes(1);
+      expect(releaseFn).toHaveBeenCalledTimes(1);
+    } finally {
+      retain.mockRestore();
+    }
+  });
+
+  it("re-acquired eagerly before the first preload resolves: the new entry keeps the cache", async () => {
     acquire(7).release();
+    expect(clearPreloadedSource).toHaveBeenCalledTimes(1);
     acquire(7);
     preloads[0]!.resolve();
+    await flush();
+    // The first preload's resolution does not clear the cache the pending new entry will take.
+    expect(clearPreloadedSource).toHaveBeenCalledTimes(1);
     preloads[1]!.resolve();
     await flush();
-    expect(clearPreloadedSource).not.toHaveBeenCalled();
     expect(createAudioPlayer).toHaveBeenCalledTimes(1);
   });
 
-  it("play before preload resolves creates the player then (lazy path), skips the seek, and plays", async () => {
-    const h = acquire(7, 0.5);
-    expect(h.play(0.5)).toBe(true);
+  it("re-acquired lazily before the first preload resolves: the orphaned cache is cleared", async () => {
+    acquire(7).release();
+    (clearPreloadedSource as jest.Mock).mockClear();
+    acquire(7, 1, true); // creates its player synchronously
     expect(createAudioPlayer).toHaveBeenCalledTimes(1);
-    await flush();
-    const p = mockPlayers[0]!;
-    expect(p.seekTo).not.toHaveBeenCalled();
-    expect(p.play).toHaveBeenCalledTimes(1);
-
-    // The preload resolving later neither creates a second player nor leaves its cache behind.
     preloads[0]!.resolve();
     await flush();
-    expect(createAudioPlayer).toHaveBeenCalledTimes(1);
     expect(clearPreloadedSource).toHaveBeenCalledWith(7);
+    expect(createAudioPlayer).toHaveBeenCalledTimes(1);
   });
 
-  it("play before ready with an offset still seeks", async () => {
-    const h = acquire(7);
-    h.play(1, 2);
+  it("a re-acquire whose preload failed and that never plays clears the cache on release", async () => {
+    acquire(7).release();
+    const b = acquire(7);
+    preloads[1]!.reject(new Error("media services reset"));
     await flush();
-    expect(mockPlayers[0]!.seekTo).toHaveBeenCalledWith(2);
+    (clearPreloadedSource as jest.Mock).mockClear();
+    b.release();
+    expect(clearPreloadedSource).toHaveBeenCalledWith(7);
+    expect(createAudioPlayer).not.toHaveBeenCalled();
   });
+});
 
-  it("preload rejection: no unhandled rejection, nothing created until the first play creates it", async () => {
+describe("preload failure (#4069)", () => {
+  it("rejection: no unhandled rejection, nothing created until a play creates it synchronously", async () => {
     const h = acquire(7);
     preloads[0]!.reject(new Error("media services reset"));
     await flush();
     expect(createAudioPlayer).not.toHaveBeenCalled();
 
     expect(h.play(1)).toBe(true);
-    await flush();
     expect(createAudioPlayer).toHaveBeenCalledTimes(1);
+    await flush();
+    expect(mockPlayers[0]!.seekTo).not.toHaveBeenCalled();
     expect(mockPlayers[0]!.play).toHaveBeenCalledTimes(1);
+  });
+
+  it("a play queued before the rejection is dropped; the next play creates the player", async () => {
+    const h = acquire(7);
+    h.play(1);
+    preloads[0]!.reject(new Error("x"));
+    await flush();
+    expect(createAudioPlayer).not.toHaveBeenCalled();
+    h.play(1);
+    expect(createAudioPlayer).toHaveBeenCalledTimes(1);
   });
 
   it("preload throwing synchronously falls back to creating the player at acquire", () => {
@@ -174,8 +299,10 @@ describe("iOS eager acquire preloads off the JS thread (#4069)", () => {
     acquire(7);
     expect(createAudioPlayer).toHaveBeenCalledTimes(1);
   });
+});
 
-  it("release after the preloaded player was created pauses and removes it", async () => {
+describe("other paths", () => {
+  it("release after the preloaded player was created pauses and removes it, no cache clear", async () => {
     const h = acquire(7);
     preloads[0]!.resolve();
     await flush();
@@ -193,10 +320,11 @@ describe("iOS eager acquire preloads off the JS thread (#4069)", () => {
 });
 
 describe.each(["android", "web"] as const)("%s keeps synchronous creation (#4069)", (os) => {
-  it("creates the player at acquire and never preloads", () => {
+  it("creates the player at acquire, never preloads, never clears a preload", () => {
     Platform.OS = os;
-    acquire(7);
+    acquire(7).release();
     expect(createAudioPlayer).toHaveBeenCalledTimes(1);
     expect(preload).not.toHaveBeenCalled();
+    expect(clearPreloadedSource).not.toHaveBeenCalled();
   });
 });
