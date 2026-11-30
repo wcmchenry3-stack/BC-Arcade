@@ -71,6 +71,15 @@ jobs:
       working-directory: tools
       ruff-version: "0.17.5"
 
+  # Same lint, pointed at e2e/ (Maestro helper scripts, #4066). Config in e2e/pyproject.toml.
+  lint-python-e2e:
+    # Skip while the PR is a draft; ready_for_review starts the run (ship-story skill).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    uses: wcmchenry3-stack/.github/.github/workflows/called-lint-python.yml@main
+    with:
+      working-directory: e2e
+      ruff-version: "0.17.5"
+
   # Unit tests for the Python asset tools (not collected by the backend suite).
   test-tools:
     # Skip while the PR is a draft; ready_for_review starts the run (ship-story skill).
