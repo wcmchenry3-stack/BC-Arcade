@@ -113,7 +113,9 @@ def test_org_build_checks_match_ci(job):
     ci = load("ci.yml")["jobs"][f"{job}-check"]
     assert JOBS[job]["uses"] == ci["uses"]
     assert JOBS[job]["with"] == ci["with"]
-    assert JOBS[job]["secrets"] == "inherit"
+    # #4068: only the one secret the callee declares, never `inherit`.
+    assert JOBS[job]["secrets"] == {"EXPO_PUBLIC_API_URL": "${{ secrets.EXPO_PUBLIC_API_URL }}"}
+    assert JOBS[job]["secrets"] == ci["secrets"]
 
 
 def test_tag_moves_only_when_every_heavy_job_succeeded():
@@ -372,6 +374,7 @@ def test_summary_sends_the_email_last_after_the_summary_is_written():
 def test_email_secrets_and_variable_are_referenced_by_name_in_env_only():
     text = (WORKFLOWS / "nightly.yml").read_text()
     assert sorted(set(re.findall(r"secrets\.([A-Za-z_]+)", text))) == [
+        "EXPO_PUBLIC_API_URL",  # the two build-check calls (#4068)
         "NIGHTLY_HEARTBEAT_URL",
         "RESEND_API_KEY",
     ]
