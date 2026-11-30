@@ -116,3 +116,41 @@ def test_codeowners_has_default_owner():
     ]
     assert any(parts[0] == "*" and len(parts) >= 2 for parts in lines)
     assert all(owner.startswith("@") for parts in lines for owner in parts[1:])
+
+
+# --- protect-nightly-tags.json (#4068) ---------------------------------------------------------
+
+NIGHTLY_TAGS_RULESET = REPO_ROOT / ".github" / "rulesets" / "protect-nightly-tags.json"
+GITHUB_ACTIONS_APP_ID = 15368  # the "GitHub Actions" GitHub App (github-actions[bot])
+REPO_ADMIN_ROLE_ID = 5
+
+
+def _nightly_tags() -> dict:
+    return json.loads(NIGHTLY_TAGS_RULESET.read_text(encoding="utf-8"))
+
+
+def test_nightly_tag_ruleset_targets_nightly_tags():
+    rs = _nightly_tags()
+    assert rs["target"] == "tag"
+    assert rs["enforcement"] == "active"
+    assert rs["conditions"]["ref_name"]["include"] == ["refs/tags/nightly/*"]
+
+
+def test_nightly_tag_ruleset_blocks_creation_update_and_deletion():
+    types = {r["type"] for r in _nightly_tags()["rules"]}
+    assert {"creation", "update", "deletion"} <= types
+
+
+def test_nightly_tag_ruleset_bypass_is_actions_and_admins_only():
+    actors = {(a["actor_type"], a["actor_id"]): a for a in _nightly_tags()["bypass_actors"]}
+    assert set(actors) == {
+        ("Integration", GITHUB_ACTIONS_APP_ID),
+        ("RepositoryRole", REPO_ADMIN_ROLE_ID),
+    }
+    assert all(a["bypass_mode"] == "always" for a in actors.values())
+
+
+def test_nightly_workflow_moves_the_protected_tag():
+    # The ruleset's include pattern must cover the tag nightly.yml moves.
+    text = (WORKFLOWS / "nightly.yml").read_text(encoding="utf-8")
+    assert "refs/tags/nightly/last-green" in text

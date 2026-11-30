@@ -314,6 +314,10 @@ The repository uses automated security checks including dependency auditing, sta
 
 When a security check is added/removed, update this section only after verifying the actual workflow.
 
+## CI secrets and release tags (#4068)
+
+Workflows pass reusable workflows only the secrets they declare, by name; `secrets: inherit` is not used (one documented exception, see `docs/CI-CHECKS.md`). The `nightly/*` tags, whose `nightly/last-green` marks the last tested commit, are protected by the ruleset `.github/rulesets/protect-nightly-tags.json` (only the GitHub Actions app and repository admins may create, move or delete them). The ruleset must be imported in repository settings to take effect. Org reusable workflows are still referenced at `@main`, not a commit SHA.
+
 # Related Documentation
 
 - `docs/ARCHITECTURE.md` — system, entitlement and environment architecture
