@@ -227,9 +227,9 @@ jobs:
     with:
       nightly: true
 
-  # The org reusables, with the same inputs and `secrets: inherit` as ci.yml's ios-build-check /
-  # android-build-check (kept identical; narrowing it is a change for both, see the security
-  # review on #4064). The local workflows above read no secret, so they are passed none.
+  # The org reusables, with the same inputs and the same explicit secret as ci.yml's ios-build-check /
+  # android-build-check (#4068: only EXPO_PUBLIC_API_URL, not `secrets: inherit`). The local workflows
+  # above read no secret, so they are passed none.
   ios-build:
     needs: gate
     if: needs.gate.outputs.run == 'true'
@@ -238,7 +238,8 @@ jobs:
       working-directory: frontend
       workspace-name: "GamingApp.xcworkspace"
       scheme: "GamingApp"
-    secrets: inherit
+    secrets:
+      EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
 
   android-build:
     needs: gate
@@ -246,7 +247,8 @@ jobs:
     uses: wcmchenry3-stack/.github/.github/workflows/called-android-build-check.yml@main
     with:
       working-directory: frontend
-    secrets: inherit
+    secrets:
+      EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
 
   # ci.yml's android-release-smoke builds only when a PR changes Android-relevant files; the
   # nightly always builds. Same steps (.github/actions/android-release-smoke).
