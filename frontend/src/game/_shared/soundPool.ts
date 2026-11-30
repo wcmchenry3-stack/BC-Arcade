@@ -1,4 +1,5 @@
-import { createAudioPlayer, type AudioPlayer } from "expo-audio";
+import { Platform } from "react-native";
+import { clearPreloadedSource, createAudioPlayer, preload, type AudioPlayer } from "expo-audio";
 import { GAME_AUDIO_PLAYER_OPTIONS, retainAudioSession } from "./audioSession";
 
 // Upper bound on how long one seekTo()→play() chain may hold a player's in-flight guard. A
@@ -14,9 +15,21 @@ export const PENDING_PLAY_TIMEOUT_MS = 1000;
  * exactly one `retainAudioSession()` for its lifetime, so a player that is never created (a lazy
  * sound that is never played) never touches the audio session, and one that is destroyed gives it
  * back. Loop sounds are not pooled (`useLoopSound` mutates `loop`).
+ *
+ * Eager players on iOS are built off the JS thread (#4069). `createAudioPlayer` is a synchronous
+ * native constructor on the JS thread, and the first AVPlayer of a process sets up the media
+ * stack: on a slow media service that took up to 21 s, freezing the game screen at mount (its
+ * save-game load never resolved). So an eager acquire calls expo-audio's async `preload()`,
+ * which builds the AVPlayer on a native queue and caches it, and creates the player only once
+ * that resolves; the constructor then takes the cached AVPlayer instead of building one. Until
+ * then the entry has no player, and the first `play()` creates it synchronously, exactly as a
+ * lazy sound does. Android and web keep synchronous creation: their `preload()` only caches the
+ * file's bytes (and on Android keeps them after the player is created), so it would not take
+ * player construction off the JS thread and would hold a second copy of the audio in memory.
  */
 interface PoolEntry {
-  readonly player: AudioPlayer;
+  /** Null until created: an iOS eager player whose preload is pending or failed (#4069). */
+  player: AudioPlayer | null;
   readonly releaseSession: () => void;
   refs: number;
   volume: number;
@@ -28,6 +41,64 @@ interface PoolEntry {
 }
 
 const pool = new Map<number, PoolEntry>();
+
+function createPlayer(source: number, e: PoolEntry): AudioPlayer {
+  // keepAudioSessionActive: a one-shot SFX finishing must not deactivate the iOS audio
+  // session under the background music (#2923). See audioSession.ts for the trade-off.
+  const player = createAudioPlayer(source, GAME_AUDIO_PLAYER_OPTIONS);
+  player.volume = e.volume;
+  e.player = player;
+  return player;
+}
+
+/** Drops expo-audio's cached preloaded AVPlayer for `source`, so nothing retains it. */
+function dropPreloaded(source: number): void {
+  try {
+    Promise.resolve(clearPreloadedSource(source)).catch(() => {});
+  } catch {
+    // audio cleanup, failure is safe
+  }
+}
+
+/**
+ * Builds `e`'s player off the JS thread (iOS, #4069; see PoolEntry). On a preload failure the
+ * player stays null and the first play() creates it, as for a lazy sound.
+ */
+function preloadThenCreate(source: number, e: PoolEntry): void {
+  let pending: Promise<void>;
+  try {
+    // 0: let the system pick the forward buffer, as createAudioPlayer does by default.
+    pending = Promise.resolve(preload(source, { preferredForwardBufferDuration: 0 }));
+  } catch {
+    // preload unavailable: create synchronously, as before #4069.
+    createPlayer(source, e);
+    return;
+  }
+  pending.then(
+    () => {
+      if (e.removed) {
+        // Released while pending. Keep the cached AVPlayer only for a newer entry of the same
+        // asset that is still waiting for one (its creation will take it).
+        const live = pool.get(source);
+        if (!live || live.player) dropPreloaded(source);
+        return;
+      }
+      if (e.player) {
+        // An early play() already created the player, maybe before the preload was cached.
+        dropPreloaded(source);
+        return;
+      }
+      try {
+        createPlayer(source, e);
+      } catch {
+        // Leave it null: the first play() retries the creation.
+      }
+    },
+    () => {
+      // Preload failed: the first play() creates the player synchronously.
+    }
+  );
+}
 
 export interface SoundHold {
   /**
@@ -45,16 +116,13 @@ export interface SoundHold {
  * Takes a hold on the shared player for `source`, creating it (and retaining the audio session)
  * if no one holds it yet. `lazy` marks a player created on first play rather than at mount: its
  * first play skips the redundant seekTo(0), saving a native round trip on a not-yet-ready item.
+ * An eager player on iOS is created asynchronously, after `preload()` resolves (#4069).
  */
 export function acquireSound(source: number, volume: number, lazy: boolean): SoundHold {
   let entry = pool.get(source);
   if (!entry) {
-    // keepAudioSessionActive: a one-shot SFX finishing must not deactivate the iOS audio
-    // session under the background music (#2923). See audioSession.ts for the trade-off.
-    const player = createAudioPlayer(source, GAME_AUDIO_PLAYER_OPTIONS);
-    player.volume = volume;
     entry = {
-      player,
+      player: null,
       releaseSession: retainAudioSession(),
       refs: 0,
       volume,
@@ -63,6 +131,8 @@ export function acquireSound(source: number, volume: number, lazy: boolean): Sou
       pendingSince: null,
     };
     pool.set(source, entry);
+    if (lazy || Platform.OS !== "ios") createPlayer(source, entry);
+    else preloadThenCreate(source, entry);
   }
   const e = entry;
   e.refs += 1;
@@ -71,7 +141,7 @@ export function acquireSound(source: number, volume: number, lazy: boolean): Sou
   const setVolume = (v: number) => {
     if (e.removed || e.volume === v) return;
     e.volume = v;
-    e.player.volume = v;
+    if (e.player) e.player.volume = v;
   };
 
   return {
@@ -92,15 +162,23 @@ export function acquireSound(source: number, volume: number, lazy: boolean): Sou
         if (e.pendingSince === startedAt) e.pendingSince = null;
       };
       try {
+        let player = e.player;
+        if (!player) {
+          // Played before the iOS preload resolved (or after it failed): create the player now,
+          // as the first play of a lazy sound does. Already at position 0, so skip the seek.
+          player = createPlayer(source, e);
+          e.fresh = true;
+        }
+        const p = player;
         setVolume(volume);
-        const rewind = e.fresh && !(fromSeconds > 0) ? undefined : e.player.seekTo(fromSeconds);
+        const rewind = e.fresh && !(fromSeconds > 0) ? undefined : p.seekTo(fromSeconds);
         e.fresh = false;
         // Await the seek before playing — on web seekTo is async and calling play() while
         // the element is still seeking causes an AbortError that silently drops the sound.
         Promise.resolve(rewind)
           .then(() => {
             // The last hold may have been released while the seek was pending.
-            if (!e.removed) return e.player.play();
+            if (!e.removed) return p.play();
           })
           .catch(() => {})
           .finally(done);
@@ -112,10 +190,11 @@ export function acquireSound(source: number, volume: number, lazy: boolean): Sou
       return true;
     },
     stop: () => {
-      if (released || e.removed) return;
+      const player = e.player;
+      if (released || e.removed || !player) return;
       try {
-        e.player.pause();
-        Promise.resolve(e.player.seekTo(0)).catch(() => {});
+        player.pause();
+        Promise.resolve(player.seekTo(0)).catch(() => {});
       } catch {
         // expo-audio may throw on web; nothing useful to do about it.
       }
@@ -127,13 +206,17 @@ export function acquireSound(source: number, volume: number, lazy: boolean): Sou
       if (e.refs > 0) return;
       e.removed = true;
       pool.delete(source);
-      // pause() first: remove() alone does not stop native playback.
-      try {
-        e.player.pause();
-      } catch {
-        // audio cleanup, failure is safe
+      const player = e.player;
+      if (player) {
+        // pause() first: remove() alone does not stop native playback.
+        try {
+          player.pause();
+        } catch {
+          // audio cleanup, failure is safe
+        }
+        player.remove();
       }
-      e.player.remove();
+      // A pending preload sees `removed` and drops its cached AVPlayer instead of creating one.
       e.releaseSession();
       e.pendingSince = null;
     },
