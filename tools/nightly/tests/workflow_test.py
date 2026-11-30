@@ -407,3 +407,61 @@ def test_sharded_pytest_keeps_the_pyproject_coverage_bar():
     job = load("ci.yml")["jobs"]["test-python"]
     assert job["with"]["shard-count"] >= 1
     assert job["with"]["coverage-threshold"] == bar
+
+
+# --- ci.yml: no full Playwright run on push to dev (#4060) ---------------------------------
+
+
+def _eval_if(cond, event_name, ref):
+    """Evaluate the one `if:` shape ci.yml uses for the Playwright jobs."""
+    expr = cond.strip()
+    assert expr.startswith("${{") and expr.endswith("}}")
+    expr = expr[3:-2].strip()
+    py = (
+        expr.replace("&&", " and ")
+        .replace("||", " or ")
+        .replace("!(", "not (")
+        .replace("github.event_name", repr(event_name))
+        .replace("github.ref", repr(ref))
+    )
+    return eval(py, {"__builtins__": {}})  # trusted repo file, no builtins
+
+
+CI_JOBS = load("ci.yml")["jobs"]
+
+
+@pytest.mark.parametrize("job", ["detect-e2e-scope", "e2e"])
+@pytest.mark.parametrize(
+    "event,ref,runs",
+    [
+        ("push", "refs/heads/dev", False),
+        ("push", "refs/heads/main", True),
+        ("pull_request", "refs/pull/1/merge", True),
+        ("workflow_dispatch", "refs/heads/dev", True),
+    ],
+)
+def test_playwright_jobs_skip_only_on_push_to_dev(job, event, ref, runs):
+    assert _eval_if(CI_JOBS[job]["if"], event, ref) is runs
+
+
+def test_playwright_required_check_name_and_dependencies_unchanged():
+    assert CI_JOBS["e2e"]["name"] == "Playwright E2E"
+    assert "Playwright E2E" in required_contexts()
+    assert "detect-e2e-scope" in CI_JOBS["e2e"]["needs"]
+    # No job may need e2e: a skipped e2e on push to dev would skip it too.
+    for name, job in CI_JOBS.items():
+        needs = job.get("needs") or []
+        needs = [needs] if isinstance(needs, str) else needs
+        assert "e2e" not in needs, name
+
+
+def test_pr_scope_logic_unchanged_full_on_main_selective_on_dev():
+    run = next(s for s in CI_JOBS["detect-e2e-scope"]["steps"] if s.get("id") == "scope")["run"]
+    assert '"${{ github.base_ref }}" == "main"' in run  # main PRs: full suite
+    assert "selective: $projects" in run  # dev PRs: selective
+    assert 'github.event_name }}" == "push"' in run  # push to main still full
+
+
+def test_ci_concurrency_still_cancels_superseded_pr_runs():
+    conc = load("ci.yml")["concurrency"]
+    assert conc["cancel-in-progress"] == "${{ github.ref != 'refs/heads/main' }}"
