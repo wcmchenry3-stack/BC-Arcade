@@ -180,8 +180,8 @@ def _report_entry(out: "Out", entry: dict, path: str, state: dict) -> None:
 
 
 def _gate_timeouts(out: "Out", path: str) -> None:
-    """Print the flow's gate-timeout lines (#4113); the log sits beside commands.json."""
-    log = os.path.join(os.path.dirname(path), "device-simulator.log")
+    """Print the flow's gate-timeout lines (#4113); the log is in logs/ beside commands.json."""
+    log = os.path.join(os.path.dirname(path), "logs", "device-simulator.log")
     try:
         with open(log, errors="replace") as f:
             hits = [line.rstrip() for line in f if GATE_TEXT in line]

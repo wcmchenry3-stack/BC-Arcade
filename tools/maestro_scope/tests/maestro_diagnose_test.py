@@ -108,7 +108,8 @@ def _failed_flow(tmp_path, log_text):
     entry = failed_entry({"message": "Assertion failed", "hierarchyRoot": tree()})
     (d / "commands.json").write_text(json.dumps([entry]))
     if log_text is not None:
-        (d / "device-simulator.log").write_text(log_text)
+        (d / "logs").mkdir()
+        (d / "logs" / "device-simulator.log").write_text(log_text)
 
 
 def test_gate_timeout_lines_printed_with_timestamps_capped(tmp_path, capsys):
@@ -123,6 +124,14 @@ def test_gate_timeout_lines_printed_with_timestamps_capped(tmp_path, capsys):
 
 def test_no_gate_timeout_prints_nothing_extra(tmp_path, capsys):
     _failed_flow(tmp_path, "2026-11-30 10:15:01.000 Df GamingApp[1] unrelated line\n")
+    assert "System gesture gate" not in run(tmp_path, capsys)
+
+
+def test_log_beside_commands_json_is_not_read(tmp_path, capsys):
+    """The real layout is <flow>/logs/device-simulator.log; a log elsewhere prints nothing."""
+    _failed_flow(tmp_path, None)
+    flow = tmp_path / "starswarm" / "edge-drag"
+    (flow / "device-simulator.log").write_text(GATE_LINE + "\n")
     assert "System gesture gate" not in run(tmp_path, capsys)
 
 
