@@ -140,6 +140,17 @@ describe("play() while the iOS preload is pending (#4069)", () => {
     expect(p.play).toHaveBeenCalledTimes(1);
   });
 
+  it("a setVolume after the queued play wins over the play's volume", async () => {
+    const h = acquire(7, 1);
+    h.play(0.5);
+    h.setVolume(0.8);
+    preloads[0]!.resolve();
+    await flush();
+    const p = mockPlayers[0]!;
+    expect(p.play).toHaveBeenCalledTimes(1);
+    expect(p.volume).toBe(0.8);
+  });
+
   it("latest request wins: one play, with the last volume and offset", async () => {
     const h = acquire(7, 1);
     h.play(0.3);
@@ -317,9 +328,49 @@ describe("other paths", () => {
     expect(preload).not.toHaveBeenCalled();
     expect(createAudioPlayer).toHaveBeenCalledTimes(1);
   });
+
+  it("preload unavailable and createAudioPlayer throwing: no throw at acquire, the first play retries", async () => {
+    (preload as jest.Mock).mockImplementation(() => {
+      throw new Error("unavailable");
+    });
+    (createAudioPlayer as jest.Mock).mockImplementationOnce(() => {
+      throw new Error("boom");
+    });
+    const h = acquire(7);
+    expect(h.play(1)).toBe(true);
+    await flush();
+    expect(createAudioPlayer).toHaveBeenCalledTimes(2);
+    expect(mockPlayers[0]!.play).toHaveBeenCalledTimes(1);
+    h.release();
+    expect(clearPreloadedSource).not.toHaveBeenCalled();
+  });
+});
+
+describe.each(["ios", "android", "web"] as const)("%s: no preload, no cache clear", (os) => {
+  it("a lazy sound acquired and released without playing never clears a preload", () => {
+    Platform.OS = os;
+    acquire(7, 1, true).release();
+    expect(preload).not.toHaveBeenCalled();
+    expect(clearPreloadedSource).not.toHaveBeenCalled();
+  });
 });
 
 describe.each(["android", "web"] as const)("%s keeps synchronous creation (#4069)", (os) => {
+  it("a throwing createAudioPlayer leaves no pooled entry and no retained session", () => {
+    Platform.OS = os;
+    const retain = jest.spyOn(audioSession, "retainAudioSession");
+    (createAudioPlayer as jest.Mock).mockImplementationOnce(() => {
+      throw new Error("boom");
+    });
+    try {
+      expect(() => acquireSound(7, 1, false)).toThrow("boom");
+      expect(pooledPlayerCountForTests()).toBe(0);
+      expect(retain).not.toHaveBeenCalled();
+    } finally {
+      retain.mockRestore();
+    }
+  });
+
   it("creates the player at acquire, never preloads, never clears a preload", () => {
     Platform.OS = os;
     acquire(7).release();

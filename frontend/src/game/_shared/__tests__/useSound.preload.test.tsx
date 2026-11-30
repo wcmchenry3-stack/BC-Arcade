@@ -3,9 +3,9 @@
 import { renderHook, act } from "@testing-library/react-native";
 import React from "react";
 import { Platform } from "react-native";
-import { createAudioPlayer, preload } from "expo-audio";
+import { clearPreloadedSource, createAudioPlayer, preload } from "expo-audio";
 import { SoundProvider } from "../SoundContext";
-import { useSound } from "../useSound";
+import { LAZY_SOUND, useSound } from "../useSound";
 
 const mockPlayers: { play: jest.Mock; remove: jest.Mock }[] = [];
 
@@ -65,4 +65,25 @@ it("an eager useSound on iOS preloads at mount and creates its player only after
 
   await unmount();
   expect(mockPlayers[0]!.remove).toHaveBeenCalledTimes(1);
+});
+
+it("a play() before the preload resolves is played once, after it resolves, with no synchronous create", async () => {
+  const { result, unmount } = await renderHook(() => useSound("beep", REG), { wrapper });
+  // Called directly (no act): act's async flush would let the preload timer fire first.
+  expect(result.current.play()).toBe(true);
+  expect(createAudioPlayer).not.toHaveBeenCalled();
+
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 5));
+  });
+  expect(createAudioPlayer).toHaveBeenCalledTimes(1);
+  expect(mockPlayers[0]!.play).toHaveBeenCalledTimes(1);
+  await unmount();
+});
+
+it("a never-played lazy useSound neither preloads nor clears a preload", async () => {
+  const { unmount } = await renderHook(() => useSound("beep", REG, 1, LAZY_SOUND), { wrapper });
+  await unmount();
+  expect(preload).not.toHaveBeenCalled();
+  expect(clearPreloadedSource).not.toHaveBeenCalled();
 });

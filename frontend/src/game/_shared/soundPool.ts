@@ -36,9 +36,14 @@ interface PoolEntry {
   player: AudioPlayer | null;
   /** iOS eager entries only: true while `preload()` is pending (#4069). */
   preloading: boolean;
-  /** The latest play() made while preloading; played on creation unless stale. */
-  queuedPlay: { volume: number; fromSeconds: number; at: number } | null;
-  readonly releaseSession: () => void;
+  /** True once `preload()` was called for this entry (iOS eager only): release may clear it. */
+  preloadStarted: boolean;
+  /**
+   * The latest play() made while preloading; played on creation unless stale, at the entry's
+   * volume then (a later setVolume wins).
+   */
+  queuedPlay: { fromSeconds: number; at: number } | null;
+  releaseSession: () => void;
   refs: number;
   volume: number;
   removed: boolean;
@@ -129,10 +134,16 @@ function preloadThenCreate(source: number, e: PoolEntry): void {
     // 0: let the system pick the forward buffer, as createAudioPlayer does by default.
     pending = Promise.resolve(preload(source, { preferredForwardBufferDuration: 0 }));
   } catch {
-    // preload unavailable: create synchronously, as before #4069.
-    createPlayer(source, e);
+    // preload unavailable: create synchronously, as before #4069. If that throws too, the first
+    // play() retries the creation.
+    try {
+      createPlayer(source, e);
+    } catch {
+      // left null
+    }
     return;
   }
+  e.preloadStarted = true;
   e.preloading = true;
   pending.then(
     () => {
@@ -155,7 +166,7 @@ function preloadThenCreate(source: number, e: PoolEntry): void {
       // New player, already at position 0: its first play skips the seek, as a lazy one does.
       e.fresh = true;
       if (queued && Date.now() - queued.at < PENDING_PLAY_TIMEOUT_MS) {
-        startPlayback(source, e, queued.volume, queued.fromSeconds);
+        startPlayback(source, e, e.volume, queued.fromSeconds);
       }
     },
     () => {
@@ -188,20 +199,26 @@ export interface SoundHold {
 export function acquireSound(source: number, volume: number, lazy: boolean): SoundHold {
   let entry = pool.get(source);
   if (!entry) {
-    entry = {
+    const created: PoolEntry = {
       player: null,
       preloading: false,
+      preloadStarted: false,
       queuedPlay: null,
-      releaseSession: retainAudioSession(),
+      releaseSession: () => {},
       refs: 0,
       volume,
       removed: false,
       fresh: lazy,
       pendingSince: null,
     };
-    pool.set(source, entry);
-    if (lazy || Platform.OS !== "ios") createPlayer(source, entry);
-    else preloadThenCreate(source, entry);
+    const sync = lazy || Platform.OS !== "ios";
+    // Created before the session is retained and the entry pooled, as before #4069: a throwing
+    // constructor leaves no entry and no retained session behind.
+    if (sync) createPlayer(source, created);
+    created.releaseSession = retainAudioSession();
+    pool.set(source, created);
+    if (!sync) preloadThenCreate(source, created);
+    entry = created;
   }
   const e = entry;
   e.refs += 1;
@@ -215,7 +232,7 @@ export function acquireSound(source: number, volume: number, lazy: boolean): Sou
         // iOS eager player not created yet (#4069): queue the request, latest wins, instead of
         // creating the player synchronously on the JS thread.
         applyVolume(e, volume);
-        e.queuedPlay = { volume, fromSeconds, at: Date.now() };
+        e.queuedPlay = { fromSeconds, at: Date.now() };
         return true;
       }
       return startPlayback(source, e, volume, fromSeconds);
@@ -249,8 +266,8 @@ export function acquireSound(source: number, volume: number, lazy: boolean): Sou
           // audio cleanup, failure is safe
         }
         player.remove();
-      } else {
-        // No player (preload pending or failed): drop any cached AVPlayer now. A pending
+      } else if (e.preloadStarted) {
+        // iOS preload pending or failed, no player: drop any cached AVPlayer now. A pending
         // preload also sees `removed` and drops what it caches instead of creating a player.
         dropPreloaded(source);
       }
