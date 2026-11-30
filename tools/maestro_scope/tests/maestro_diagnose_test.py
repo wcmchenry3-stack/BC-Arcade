@@ -45,9 +45,7 @@ def tree():
 
 def failed_entry(error):
     return {
-        "command": {
-            "assertConditionCommand": {"condition": {"visible": {"text": "ship-x"}}}
-        },
+        "command": {"assertConditionCommand": {"condition": {"visible": {"text": "ship-x"}}}},
         "metadata": {"status": "FAILED", "error": error},
     }
 
@@ -116,9 +114,7 @@ def _failed_flow(tmp_path, log_text):
 def test_gate_timeout_lines_printed_with_timestamps_capped(tmp_path, capsys):
     """#4113: the gate-timeout lines of the failed flow's device-simulator.log, capped."""
     noise = "2026-11-30 10:15:01.000 Df GamingApp[1234:abcd] unrelated line\n"
-    lines = "".join(
-        f"2026-11-30 10:15:0{i}.123 Df GamingApp[1] {GATE_TEXT}\n" for i in range(7)
-    )
+    lines = "".join(f"2026-11-30 10:15:0{i}.123 Df GamingApp[1] {GATE_TEXT}\n" for i in range(7))
     _failed_flow(tmp_path, noise + lines)
     out = run(tmp_path, capsys)
     assert out.count(GATE_TEXT) == diagnose.GATE_MAX + 1  # the 5 lines and the header
