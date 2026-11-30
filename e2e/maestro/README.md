@@ -129,15 +129,15 @@ valid selector field on its own — just don't pair it with `timeout`.
 
 Several games show a selector before the game starts. Each smoke flow handles this automatically:
 
-| Game | Selector | How the flow handles it |
-|---|---|---|
-| Yacht | Mode picker (Solo / VS Computer), Android Modal | `open-yacht.yaml` taps `yacht-mode-solo` or `yacht-mode-vs`, then checks the title |
-| Blackjack | Table select (fresh run) | taps `blackjack-table-beginner`, then chip `blackjack-chip-5` (chip testIDs are face values) |
-| Hearts | None (one CPU, #3489) | none: the table is dealt on open |
-| Sort | Level select | taps `sort-level-1` |
-| Mahjong | Layout select | taps `mahjong-layout-turtle` |
-| Sudoku | Difficulty / variant | taps `sudoku-pregame-start` |
-| StarSwarm | Difficulty picker, Android Modal | taps `starswarm-start-game` before checking the title |
+| Game      | Selector                                        | How the flow handles it                                                                      |
+| --------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Yacht     | Mode picker (Solo / VS Computer), Android Modal | `open-yacht.yaml` taps `yacht-mode-solo` or `yacht-mode-vs`, then checks the title           |
+| Blackjack | Table select (fresh run)                        | taps `blackjack-table-beginner`, then chip `blackjack-chip-5` (chip testIDs are face values) |
+| Hearts    | None (one CPU, #3489)                           | none: the table is dealt on open                                                             |
+| Sort      | Level select                                    | taps `sort-level-1`                                                                          |
+| Mahjong   | Layout select                                   | taps `mahjong-layout-turtle`                                                                 |
+| Sudoku    | Difficulty / variant                            | taps `sudoku-pregame-start`                                                                  |
+| StarSwarm | Difficulty picker, Android Modal                | taps `starswarm-start-game` before checking the title                                        |
 
 Solitaire also shows a pre-game modal (draw-1/draw-3 picker) on a clean save
 slot, but no flow taps through it — instead, `EXPO_PUBLIC_TEST_HOOKS=1` (set
@@ -197,9 +197,12 @@ When `drag #N` never appears, the failure log's `drag-debug-touch` line
 `down=0` both mean no touch reached a card's pan (the line is hidden by opacity
 until the first touch, so the log may list it as `down=0`); `active=0` means the
 pan didn't activate, `js=0` or a large `lag` that the JS thread was busy. `hold=` (touch
-begin to pan start) and `dur=` (pan start to end) show a touch held then delivered in one
-burst (#4113); `diagnose.py` also prints the flow's `System gesture gate timed out` lines
-from `device-simulator.log` (up to 5, with timestamps).
+begin to pan start) and `dur=` (pan start to end) describe the latest touch (the probe is
+process-wide, so a second finger mid-drag restarts it). In the #3832 iOS data a long `hold`
+with a tiny `dur` matched a `System gesture gate timed out` (touch-down arrived ~20 ms in,
+the moves were held ~0.8-1.1 s, then delivered in one burst) (#4113); `diagnose.py` also
+prints the last 5 of those lines from the flow's `logs/device-simulator.log`, with
+timestamps and the total count.
 
 Outcome checks use card testIDs (`solitaire-tableau-<c>-card-<i>`,
 `freecell-col-<c>-card-<i>`, `hearts-hand-card-<i>`) rather than the

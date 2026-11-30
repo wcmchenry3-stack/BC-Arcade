@@ -21,7 +21,7 @@ failure this prints, for every flow with a failed command:
   - once per run, the first MAX_ELEMENTS labelled elements of the first failure's
     hierarchy, unfiltered (shows an unexpected screen, e.g. a system alert or the
     dev-client launcher);
-  - up to GATE_MAX lines of the flow's device-simulator.log that mention UIKit's
+  - the last GATE_MAX lines (nearest the failure) of the flow's device-simulator.log that mention UIKit's
     "System gesture gate timed out" (#4113), with their timestamps: the touch is held after
     that line and then delivered in one burst (the overlay's `hold=` / `dur=`);
   - the last LOG_TAIL lines of that directory's maestro.log.
@@ -35,6 +35,7 @@ import os
 import re
 import sys
 import uuid
+from collections import deque
 
 MAX_LINES = 300
 LOG_TAIL = 40
@@ -182,15 +183,20 @@ def _report_entry(out: "Out", entry: dict, path: str, state: dict) -> None:
 def _gate_timeouts(out: "Out", path: str) -> None:
     """Print the flow's gate-timeout lines (#4113); the log is in logs/ beside commands.json."""
     log = os.path.join(os.path.dirname(path), "logs", "device-simulator.log")
+    hits: deque = deque(maxlen=GATE_MAX)
+    total = 0
     try:
         with open(log, errors="replace") as f:
-            hits = [line.rstrip() for line in f if GATE_TEXT in line]
+            for line in f:
+                if GATE_TEXT in line:
+                    total += 1
+                    hits.append(line.rstrip())
     except OSError:
         return
-    if not hits:
+    if not total:
         return
-    out(f"  {GATE_TEXT} in device-simulator.log ({len(hits)}, first {GATE_MAX}):")
-    for line in hits[:GATE_MAX]:
+    out(f"  {GATE_TEXT} in device-simulator.log ({total}, last {len(hits)}):")
+    for line in hits:
         out("    " + line[:300])
 
 

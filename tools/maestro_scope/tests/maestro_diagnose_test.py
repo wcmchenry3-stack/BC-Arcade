@@ -96,6 +96,7 @@ def test_line_matched_by_text_alone(tmp_path, capsys):
     assert DRAG_LINE in drag_section(run(tmp_path, capsys))
 
 
+GATE_TEXT = "System gesture gate timed out"
 GATE_LINE = (
     "2026-11-30 10:15:02.123 Df GamingApp[1234:abcd] [com.apple.UIKit:Gesture] "
     "System gesture gate timed out"
@@ -115,11 +116,17 @@ def _failed_flow(tmp_path, log_text):
 def test_gate_timeout_lines_printed_with_timestamps_capped(tmp_path, capsys):
     """#4113: the gate-timeout lines of the failed flow's device-simulator.log, capped."""
     noise = "2026-11-30 10:15:01.000 Df GamingApp[1234:abcd] unrelated line\n"
-    _failed_flow(tmp_path, noise + (GATE_LINE + "\n") * 8)
+    lines = "".join(
+        f"2026-11-30 10:15:0{i}.123 Df GamingApp[1] {GATE_TEXT}\n" for i in range(7)
+    )
+    _failed_flow(tmp_path, noise + lines)
     out = run(tmp_path, capsys)
-    assert out.count(GATE_LINE) == diagnose.GATE_MAX
+    assert out.count(GATE_TEXT) == diagnose.GATE_MAX + 1  # the 5 lines and the header
+    # The last 5 (nearest the failure) are shown; the first 2 are not.
+    assert "10:15:06.123" in out and "10:15:02.123" in out
+    assert "10:15:01.123" not in out and "10:15:00.123" not in out
     assert "unrelated line" not in out
-    assert "(8, first 5)" in out
+    assert "(7, last 5)" in out
 
 
 def test_no_gate_timeout_prints_nothing_extra(tmp_path, capsys):
