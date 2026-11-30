@@ -407,6 +407,28 @@ describe("unmeasured detail", () => {
     expect(formatUnmeasuredDetail(summary)).toBe("");
   });
 
+  it("appends the touch's hold and burst when the probe supplies them (#4113)", () => {
+    const s = {
+      status: "unmeasured" as const,
+      deltaX: 0,
+      deltaY: 0,
+      deltaMeasureX: 0,
+      deltaMeasureY: 0,
+      why: "notMounted",
+      attempts: 1,
+      measures: 0,
+      mountMs: -1,
+      endMs: 3,
+    };
+    expect(formatUnmeasuredDetail({ ...s, holdMs: 912.4, durMs: 3 })).toBe(
+      "notMounted a=1 m=0 mount=none end=+3ms hold=912ms dur=3ms"
+    );
+    expect(formatUnmeasuredDetail({ ...s, holdMs: -1, durMs: -1 })).toBe(
+      "notMounted a=1 m=0 mount=none end=+3ms hold=none dur=none"
+    );
+    expect(formatUnmeasuredDetail(s)).toBe("notMounted a=1 m=0 mount=none end=+3ms");
+  });
+
   it("the overlay line appends it and still reads unmeasured", () => {
     const line = formatDragDebugResult({
       status: "unmeasured",

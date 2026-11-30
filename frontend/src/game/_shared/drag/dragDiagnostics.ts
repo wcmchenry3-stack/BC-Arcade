@@ -223,6 +223,10 @@ export interface GhostCheckSummary {
   measures?: number;
   mountMs?: number;
   endMs?: number;
+  /** Test builds with the touch probe on (#4113): the touch's onBegin →
+   *  onStart and onStart → onEnd, ms (-1: unset). Absent otherwise. */
+  holdMs?: number;
+  durMs?: number;
 }
 
 /** `notMounted a=3 m=0 mount=none end=+600ms`: the overlay's and the
@@ -231,7 +235,10 @@ export function formatUnmeasuredDetail(s: GhostCheckSummary): string {
   if (s.why === undefined) return "";
   const mount = s.mountMs === undefined || s.mountMs < 0 ? "none" : `+${Math.round(s.mountMs)}ms`;
   const end = s.endMs === undefined ? "?" : `+${Math.round(s.endMs)}ms`;
-  return `${s.why || "?"} a=${s.attempts ?? 0} m=${s.measures ?? 0} mount=${mount} end=${end}`;
+  const base = `${s.why || "?"} a=${s.attempts ?? 0} m=${s.measures ?? 0} mount=${mount} end=${end}`;
+  if (s.holdMs === undefined && s.durMs === undefined) return base;
+  const ms = (v: number | undefined) => (v === undefined || v < 0 ? "none" : `${Math.round(v)}ms`);
+  return `${base} hold=${ms(s.holdMs)} dur=${ms(s.durMs)}`;
 }
 
 /** What kind of ghost-check failure a report is. `render`: the ghost is not

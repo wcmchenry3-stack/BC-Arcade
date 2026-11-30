@@ -111,11 +111,74 @@ afterEach(() => {
 describe("formatDragDebugTouch (#3878)", () => {
   it("formats the counts, with no lag before the first drag", () => {
     expect(formatDragDebugTouch({ down: 0, active: 0, end: 0 }, { js: 0, lagMs: -1 })).toBe(
-      "touch down=0 active=0 end=0 js=0 lag=none"
+      "touch down=0 active=0 end=0 js=0 lag=none hold=none dur=none"
     );
     expect(formatDragDebugTouch({ down: 2, active: 1, end: 1 }, { js: 1, lagMs: 845.4 })).toBe(
-      "touch down=2 active=1 end=1 js=1 lag=845ms"
+      "touch down=2 active=1 end=1 js=1 lag=845ms hold=none dur=none"
     );
+  });
+
+  it("appends the hold and burst of the latest touch (#4113)", () => {
+    const js = { js: 1, lagMs: 2 };
+    expect(
+      formatDragDebugTouch(
+        { down: 1, active: 1, end: 1, beganAt: 1000, activatedAt: 1912.4, endedAt: 1915 },
+        js
+      )
+    ).toBe("touch down=1 active=1 end=1 js=1 lag=2ms hold=912ms dur=3ms");
+    // Activated but not ended yet: the burst is still open.
+    expect(
+      formatDragDebugTouch({ down: 1, active: 1, end: 0, beganAt: 1000, activatedAt: 1800 }, js)
+    ).toBe("touch down=1 active=1 end=0 js=1 lag=2ms hold=800ms dur=none");
+  });
+});
+
+describe("hold and burst timestamps (#4113)", () => {
+  const stamps = () => {
+    const { beganAt, activatedAt, endedAt } = getDragDebugTouch().ui.value;
+    return { beganAt, activatedAt, endedAt };
+  };
+
+  it("stamps each phase once, and a new touch starts a fresh gesture", async () => {
+    setDragDebugEnabled(true);
+    const now = jest.spyOn(Date, "now").mockReturnValue(1000);
+    await render(<Board />);
+    const p = pan();
+    await p.begin();
+    expect(stamps()).toEqual({ beganAt: 1000, activatedAt: 0, endedAt: 0 });
+    now.mockReturnValue(1900);
+    await p.start();
+    expect(stamps()).toEqual({ beganAt: 1000, activatedAt: 1900, endedAt: 0 });
+    expect(counts()).toContain("hold=900ms dur=none");
+    now.mockReturnValue(1905);
+    await p.end(true);
+    // onFinalize after an ended pan is not a second end: the stamp stays.
+    now.mockReturnValue(9999);
+    await p.finalize();
+    expect(stamps()).toEqual({ beganAt: 1000, activatedAt: 1900, endedAt: 1905 });
+    expect(counts()).toContain("hold=900ms dur=5ms");
+
+    now.mockReturnValue(3000);
+    await p.begin();
+    expect(stamps()).toEqual({ beganAt: 3000, activatedAt: 0, endedAt: 0 });
+    expect(counts()).toContain("hold=none dur=none");
+  });
+
+  it("records nothing with the overlay off or in a store build", async () => {
+    jest.spyOn(Date, "now").mockReturnValue(1000);
+    await render(<Board />);
+    const p = pan();
+    await p.begin();
+    await p.start();
+    await p.end(true);
+    expect(stamps()).toEqual({ beganAt: 0, activatedAt: 0, endedAt: 0 });
+
+    __forceStoreBuildForTests(true);
+    setDragDebugEnabled(true);
+    await p.begin();
+    await p.start();
+    await p.end(true);
+    expect(stamps()).toEqual({ beganAt: 0, activatedAt: 0, endedAt: 0 });
   });
 });
 
@@ -126,12 +189,12 @@ describe("drag debug touch line (#3878)", () => {
     await render(<Board />);
     const p = pan();
     await p.begin();
-    expect(counts()).toBe("touch down=1 active=0 end=0 js=0 lag=none");
+    expect(counts()).toBe("touch down=1 active=0 end=0 js=0 lag=none hold=none dur=none");
     await p.start();
     await p.end(true);
     // onFinalize after an ended pan is not a second end.
     await p.finalize();
-    expect(counts()).toBe("touch down=1 active=1 end=1 js=1 lag=0ms");
+    expect(counts()).toBe("touch down=1 active=1 end=1 js=1 lag=0ms hold=0ms dur=0ms");
   });
 
   it("a touch that never activates counts down only (a tap, or a pan that failed)", async () => {
@@ -141,7 +204,7 @@ describe("drag debug touch line (#3878)", () => {
     await p.begin();
     await p.end(false);
     await p.finalize();
-    expect(counts()).toBe("touch down=1 active=0 end=0 js=0 lag=none");
+    expect(counts()).toBe("touch down=1 active=0 end=0 js=0 lag=none hold=none dur=none");
   });
 
   it("shows a start the JS thread hasn't handled yet, then how late it handled it", async () => {
@@ -158,13 +221,13 @@ describe("drag debug touch line (#3878)", () => {
     await p.begin();
     await p.start();
     await p.end(true);
-    expect(counts()).toBe("touch down=1 active=1 end=1 js=0 lag=none");
+    expect(counts()).toBe("touch down=1 active=1 end=1 js=0 lag=none hold=0ms dur=0ms");
 
     now.mockReturnValue(1845);
     await act(() => {
       hops.splice(0).forEach((h) => h());
     });
-    expect(counts()).toBe("touch down=1 active=1 end=1 js=1 lag=845ms");
+    expect(counts()).toBe("touch down=1 active=1 end=1 js=1 lag=845ms hold=0ms dur=0ms");
   });
 
   it("is drawn from the first touch on, with the counts as its text", async () => {
@@ -173,7 +236,7 @@ describe("drag debug touch line (#3878)", () => {
     const { getByTestId, rerender } = await render(<Board />);
     // Mounted with the overlay but hidden until a card is touched.
     expect(line(getByTestId)).toEqual({
-      text: "touch down=0 active=0 end=0 js=0 lag=none",
+      text: "touch down=0 active=0 end=0 js=0 lag=none hold=none dur=none",
       opacity: 0,
     });
     const p = pan();
@@ -183,7 +246,7 @@ describe("drag debug touch line (#3878)", () => {
     // The jest Reanimated mock evaluates animated props at render.
     await rerender(<Board />);
     expect(line(getByTestId)).toEqual({
-      text: "touch down=1 active=1 end=1 js=1 lag=0ms",
+      text: "touch down=1 active=1 end=1 js=1 lag=0ms hold=0ms dur=0ms",
       opacity: 0.9,
     });
   });
@@ -208,7 +271,7 @@ describe("drag debug touch line (#3878)", () => {
     await p.start();
     await p.end(true);
     expect(queryByTestId(DRAG_DEBUG_TOUCH_TEST_ID)).toBeNull();
-    expect(counts()).toBe("touch down=0 active=0 end=0 js=0 lag=none");
+    expect(counts()).toBe("touch down=0 active=0 end=0 js=0 lag=none hold=none dur=none");
   });
 
   it("store build: nothing counted even with the setting stored on", async () => {
@@ -220,7 +283,7 @@ describe("drag debug touch line (#3878)", () => {
     await p.start();
     await p.end(true);
     expect(queryByTestId(DRAG_DEBUG_TOUCH_TEST_ID)).toBeNull();
-    expect(counts()).toBe("touch down=0 active=0 end=0 js=0 lag=none");
+    expect(counts()).toBe("touch down=0 active=0 end=0 js=0 lag=none hold=none dur=none");
   });
 });
 
@@ -237,7 +300,7 @@ describe("the setting flipping after the cards mounted (#3878)", () => {
     await p.start();
     await p.end(true);
     await p.finalize();
-    expect(counts()).toBe("touch down=1 active=1 end=1 js=1 lag=0ms");
+    expect(counts()).toBe("touch down=1 active=1 end=1 js=1 lag=0ms hold=0ms dur=0ms");
   });
 
   it("turned off after mount: nothing more is written", async () => {
@@ -248,7 +311,7 @@ describe("the setting flipping after the cards mounted (#3878)", () => {
     await p.begin();
     await p.start();
     await p.end(true);
-    expect(counts()).toBe("touch down=1 active=1 end=1 js=1 lag=0ms");
+    expect(counts()).toBe("touch down=1 active=1 end=1 js=1 lag=0ms hold=0ms dur=0ms");
 
     await act(() => setDragDebugEnabled(false));
     const q = pan();
@@ -256,7 +319,7 @@ describe("the setting flipping after the cards mounted (#3878)", () => {
     await q.start();
     await q.end(true);
     await q.finalize();
-    expect(counts()).toBe("touch down=1 active=1 end=1 js=1 lag=0ms");
+    expect(counts()).toBe("touch down=1 active=1 end=1 js=1 lag=0ms hold=0ms dur=0ms");
   });
 
   it("a card re-rendered across a flip keeps its gesture (no fresh worklets)", async () => {

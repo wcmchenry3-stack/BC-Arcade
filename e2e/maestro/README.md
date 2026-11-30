@@ -196,7 +196,10 @@ When `drag #N` never appears, the failure log's `drag-debug-touch` line
 (#3878; docs/TESTING.md; native only, not rendered on web where axe flags an unlabelled input and Maestro doesn't run) says how far the swipe got. A missing line or
 `down=0` both mean no touch reached a card's pan (the line is hidden by opacity
 until the first touch, so the log may list it as `down=0`); `active=0` means the
-pan didn't activate, `js=0` or a large `lag` that the JS thread was busy.
+pan didn't activate, `js=0` or a large `lag` that the JS thread was busy. `hold=` (touch
+begin to pan start) and `dur=` (pan start to end) show a touch held then delivered in one
+burst (#4113); `diagnose.py` also prints the flow's `System gesture gate timed out` lines
+from `device-simulator.log` (up to 5, with timestamps).
 
 Outcome checks use card testIDs (`solitaire-tableau-<c>-card-<i>`,
 `freecell-col-<c>-card-<i>`, `hearts-hand-card-<i>`) rather than the
