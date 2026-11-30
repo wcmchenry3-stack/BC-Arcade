@@ -17,10 +17,10 @@ name: Mobile Smoke — iOS
 #     changes are covered by the Android leg), and the detect job's summary
 #     says why.
 #   The repo is public, so macOS runner minutes are not billed.
-# - schedule, weekly (Mon 10:41 UTC, on dev, the default branch): full suite. It
-#   refreshes the CocoaPods cache that PR runs only read (a cache saved from a
-#   PR ref is invisible to other PRs) and gives a weekly signal. It never gates
-#   a PR or a Render deploy. Android's weekly run is Mon 09:23 UTC.
+# - No `schedule` of its own (#4059): the nightly's `workflow_call` below runs the full
+#   suite on `dev`, the default branch. That run refreshes the CocoaPods cache that PR
+#   runs only read (a cache saved from a PR ref is invisible to other PRs). It never
+#   gates a PR or a Render deploy.
 # - workflow_dispatch: the full suite, or with `flows: cascade-demo` or
 #   `flows: mahjong-demo` only that game's demo flows (#3705, #3801;
 #   docs/MAESTRO.md, "Cascade demo flows", "Mahjong demo flows"). Every other
@@ -55,8 +55,6 @@ on:
   pull_request:
     branches: [dev, main]
     types: [opened, synchronize, reopened, ready_for_review]
-  schedule:
-    - cron: "41 10 * * 1"
   workflow_dispatch:
     inputs:
       flows:
@@ -188,7 +186,7 @@ jobs:
 
       # Read-only except on the default branch: a cache saved from a PR ref is
       # visible only to that PR and would just fill the repo's 10 GB cache. The
-      # weekly schedule (and manual runs on dev) save it for every PR to read.
+      # nightly's run (and manual runs on dev) save it for every PR to read.
       - name: Restore CocoaPods cache
         id: pods-cache
         uses: actions/cache/restore@v6

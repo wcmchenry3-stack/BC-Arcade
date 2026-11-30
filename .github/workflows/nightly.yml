@@ -38,9 +38,9 @@ name: Nightly dev checks
 # game-flow scenario (YachtGameUser, 1 user, 90 s, paced to one game per ~4.3 s) writes about 21
 # Yacht games to the dev database per run: ~21 `games` rows and ~550 event rows (13 batches of a
 # roll and a score each), about 170 KB at ~300 B an event row. Event rows are replay events,
-# pruned after REPLAY_RETENTION_DAYS (30); game rows stay. Until story 6 (#4059) removes
-# perf.yml's own `0 6 * * *` schedule, perf runs twice a day (about 340 KB/day, ~10 MB of event
-# rows at steady state), and the sim and Maestro schedules also still run on their own.
+# pruned after REPLAY_RETENTION_DAYS (30); game rows stay. Perf runs once a day, from here
+# only (about 170 KB/day, ~5 MB of event rows at steady state): #4059 removed perf.yml's own
+# `schedule`, and the sim and Maestro workflows lost theirs too.
 
 on:
   workflow_dispatch:

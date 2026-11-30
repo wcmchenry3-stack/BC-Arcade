@@ -18,11 +18,11 @@ name: Mobile Smoke — Android
 #    or `flows: mahjong-demo` only that game's demo flows (#3705, #3801;
 #    docs/MAESTRO.md, "Cascade demo flows", "Mahjong demo flows"). Every
 #    other run leaves the `demo`-tagged flows out.
-#  - schedule: weekly full suite on the default branch (`dev`). It gives
-#    ongoing signal and is the run that writes the Gradle/Metro caches PR runs
-#    restore (runs off `dev` are read-only, see setup-gradle below). A scheduled run
-#    is not attached to any PR or to a `main` commit, so it never gates a PR
-#    merge or a Render deploy.
+#  - There is no `schedule` of its own (#4059): the nightly's `workflow_call` below
+#    is the ongoing full-suite signal. Its run is on `dev`, the default branch, so it
+#    is also the run that writes the Gradle/Metro caches PR runs restore (runs off
+#    `dev` are read-only, see setup-gradle below). It is not attached to any PR or
+#    to a `main` commit, so it never gates a PR merge or a Render deploy.
 #  - workflow_call (#4054): nightly.yml runs the full suite on its pinned `dev`
 #    SHA with `nightly: true`. That retries each failed flow once
 #    (e2e/maestro/retry.py; the summary shows "PASS on retry" separately and
@@ -45,9 +45,6 @@ on:
         type: choice
         options: [full, cascade-demo, mahjong-demo]
         default: full
-  schedule:
-    # Mondays 09:23 UTC (off-peak; off the hour to dodge scheduler load).
-    - cron: "23 9 * * 1"
   workflow_call:
     inputs:
       flows:
@@ -96,7 +93,7 @@ jobs:
     if: needs.detect-maestro-scope.outputs.projects != ''
     runs-on: ubuntu-latest
     # 90 for the nightly (#4054): its retry pass runs inside this job, after a
-    # full run of about 50 min. PR, dispatch and weekly runs keep 60.
+    # full run of about 50 min. PR and dispatch runs keep 60.
     timeout-minutes: ${{ inputs.nightly && 90 || 60 }}
     outputs:
       # The opted-in media names and the media artifact's URL, for comment-media (#3805).
@@ -150,7 +147,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
         with:
           # Write the Gradle cache only from runs on `dev`, the default branch
-          # (the weekly `schedule`, or a workflow_dispatch on dev); restore it
+          # (the nightly's `workflow_call`, or a workflow_dispatch on dev); restore it
           # everywhere else (pull_request runs, whose ref is `<n>/merge`, and
           # dispatches on feature branches). GitHub scopes caches by ref: an
           # entry saved on a PR or feature branch is visible only to that ref,

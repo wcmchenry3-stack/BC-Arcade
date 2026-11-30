@@ -20,8 +20,6 @@ name: Hearts AI Sim Gate
 # workflow with "legacy_gate" ticked. How to read a failure: docs/TESTING.md.
 
 on:
-  schedule:
-    - cron: "45 7 * * *"
   workflow_dispatch:
     inputs:
       hands:

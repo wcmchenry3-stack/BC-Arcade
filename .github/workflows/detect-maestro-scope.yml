@@ -174,9 +174,9 @@ jobs:
           fi
           # iOS leg on a PR into dev (#3547): only for native/iOS changes.
           # JS-only changes are covered by the Android leg; iOS still runs
-          # the full suite on the release PR into main and weekly.
+          # the full suite on the release PR into main and in the nightly.
           if [[ "$PLATFORM" == "ios" ]] && [[ "$F_NATIVE_IOS" != "true" ]]; then
-            label="iOS skipped: no native/iOS change (runs on release PRs, native changes, weekly)"
+            label="iOS skipped: no native/iOS change (runs on release PRs, native changes, nightly)"
             echo "projects=" >> "$GITHUB_OUTPUT"
             echo "label=$label" >> "$GITHUB_OUTPUT"
             # The iOS job is skipped, so its own summary step never runs: say
