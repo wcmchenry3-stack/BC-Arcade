@@ -22,13 +22,11 @@ jobs:
     # Skip while the PR is a draft; ready_for_review starts the run (ship-story skill).
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     uses: wcmchenry3-stack/.github/.github/workflows/called-gate-main-source.yml@main
-    secrets: inherit
 
   secret-scan:
     # Skip while the PR is a draft; ready_for_review starts the run (ship-story skill).
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     uses: wcmchenry3-stack/.github/.github/workflows/called-secret-scan.yml@main
-    secrets: inherit
 
   lint-python:
     # Skip while the PR is a draft; ready_for_review starts the run (ship-story skill).
@@ -40,7 +38,6 @@ jobs:
       # default ruff is older and would disagree with the local pin). black's default
       # (26.5.1) already matches requirements-dev.txt.
       ruff-version: "0.17.5"
-    secrets: inherit
 
   # Static analysis (SAST) for backend Python (#3443): Bandit, medium severity and above.
   # Config and excludes live in [tool.bandit] in backend/pyproject.toml; the version is
@@ -73,7 +70,15 @@ jobs:
     with:
       working-directory: tools
       ruff-version: "0.17.5"
-    secrets: inherit
+
+  # Same lint, pointed at e2e/ (Maestro helper scripts, #4066). Config in e2e/pyproject.toml.
+  lint-python-e2e:
+    # Skip while the PR is a draft; ready_for_review starts the run (ship-story skill).
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    uses: wcmchenry3-stack/.github/.github/workflows/called-lint-python.yml@main
+    with:
+      working-directory: e2e
+      ruff-version: "0.17.5"
 
   # Unit tests for the Python asset tools (not collected by the backend suite).
   test-tools:
@@ -105,7 +110,6 @@ jobs:
     uses: wcmchenry3-stack/.github/.github/workflows/called-lint-frontend.yml@main
     with:
       working-directory: frontend
-    secrets: inherit
 
   # Repo hygiene (#3113): the former conflict-markers, forbidden-terms and
   # large-file-guard jobs, one step each, plus the replay fixture version guard
@@ -205,6 +209,9 @@ jobs:
       health-path: "/health"
       probe-path: "/games/me"
       probe-expected-status: "400"
+    # Documented exception (#4068): the callee reads BACKEND_HEALTH_PROBE_TOKEN without declaring it
+    # under workflow_call.secrets, so only `inherit` delivers it (an explicit map is rejected for an
+    # undeclared name). Needs the callee to declare it in wcmchenry3-stack/.github before narrowing.
     secrets: inherit
 
   # Frontend static checks (#3113): the former typecheck-frontend, knip, check-i18n
@@ -476,7 +483,6 @@ jobs:
     with:
       scan-paths: "frontend/ios/GamingApp.xcodeproj,frontend/android"
       file-patterns: "*.pbxproj,*.xcconfig,*.gradle,*.properties"
-    secrets: inherit
 
   test-python:
     needs: [lint-python, lint-frontend, secret-scan, repo-hygiene]
@@ -489,7 +495,11 @@ jobs:
       # `test-python / Test Python (pytest)` is the job that gathers the shards.
       shard-count: 3
       coverage-threshold: 96 # keep in step with pyproject.toml --cov-fail-under
-    secrets: inherit
+    # Only the three secrets the callee declares (DATABASE_URL, JWT_*); not `inherit` (#4068).
+    secrets:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      JWT_PRIVATE_KEY: ${{ secrets.JWT_PRIVATE_KEY }}
+      JWT_PUBLIC_KEY: ${{ secrets.JWT_PUBLIC_KEY }}
 
   # The request-hardening and access-control tests (`security` pytest marker, #3445)
   # as their own check, so that group's status shows up by name. They also run inside
@@ -653,7 +663,6 @@ jobs:
       # `test-frontend / Test frontend (jest/vitest)` is the job that gathers the shards
       # (wcmchenry3-stack/.github#383). Per-file thresholds are not enforced after merging.
       shard-count: 4
-    secrets: inherit
 
   cve-python:
     needs: [lint-python, lint-frontend, secret-scan, repo-hygiene]
@@ -661,7 +670,6 @@ jobs:
     with:
       working-directory: backend
       ignore-vulns: PYSEC-2025-183  # PyJWT ≤2.12.1 — no fix released yet; tracked in GHSA advisory
-    secrets: inherit
 
   cve-frontend:
     needs: [lint-python, lint-frontend, secret-scan, repo-hygiene]
@@ -675,7 +683,6 @@ jobs:
       # Both affect the metro bundler only — not the production app runtime.
       # Revert to audit-level: high once Expo ships a metro update with a patched image-size.
       audit-level: critical
-    secrets: inherit
 
   detect-e2e-scope:
     name: Detect E2E scope
@@ -825,12 +832,10 @@ jobs:
   feedback-token-lint:
     needs: [lint-python, lint-frontend, secret-scan, repo-hygiene]
     uses: wcmchenry3-stack/.github/.github/workflows/called-feedback-token-lint.yml@main
-    secrets: inherit
 
   provenance-coverage:
     needs: [lint-python, lint-frontend, secret-scan, repo-hygiene]
     uses: wcmchenry3-stack/.github/.github/workflows/called-provenance-coverage.yml@main
-    secrets: inherit
 
   # --- Android JS bundle validation (Linux, fast) ---------------------------
   # Catches silent bundling failures BEFORE they reach EAS Build.
@@ -1020,7 +1025,8 @@ jobs:
       working-directory: frontend
       workspace-name: "GamingApp.xcworkspace"
       scheme: "GamingApp"
-    secrets: inherit
+    secrets:
+      EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
 
   android-build-check:
     if: |
@@ -1032,7 +1038,8 @@ jobs:
     uses: wcmchenry3-stack/.github/.github/workflows/called-android-build-check.yml@main
     with:
       working-directory: frontend
-    secrets: inherit
+    secrets:
+      EXPO_PUBLIC_API_URL: ${{ secrets.EXPO_PUBLIC_API_URL }}
 
   podfile-lock-check:
     name: Podfile.lock freshness

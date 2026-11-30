@@ -107,7 +107,7 @@ The `perf.yml` workflow runs:
 To trigger manually:
 
 1. Go to Actions → "Performance Tests" → "Run workflow"
-2. Set the target URL (default: production), users, and duration
+2. Set the target URL (default: the dev backend, `https://dev-games-api.buffingchi.com`), users, and duration
 
 Artifacts (Locust CSVs and Lighthouse HTML reports) are retained for 30 days.
 
