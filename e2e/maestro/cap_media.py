@@ -8,6 +8,7 @@ missing file is visible on the run page. Nothing else is touched.
 
 Usage: cap_media.py PATH...   (files or directories; missing paths are ignored)
 """
+
 import os
 import sys
 
