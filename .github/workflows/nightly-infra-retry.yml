@@ -1,0 +1,85 @@
+name: Nightly infra retry
+
+# Re-runs a red "Nightly dev checks" run once when it failed only because GitHub never gave a job a
+# runner (#4119). Example: `maestro-ios / Maestro iOS smoke` was cancelled with no runner and no
+# steps after 15 minutes of waiting for a macos-26 machine (macOS capacity), and that alone turned
+# the night red. tools/nightly/infra_retry.py decides: every failed, cancelled or timed-out job must
+# be a cancelled job with no runner and no steps. A job that got a runner, or ran a step, is a real
+# failure and is never re-run.
+#
+# - Loop guard: only attempt 1 is retried (the job `if` and infra_retry.py both check). The re-run
+#   is attempt 2, which this workflow ignores.
+# - Default branch only (the nightly runs on `dev`).
+# - `rerun-failed-jobs` also re-runs the jobs that depended on the failed one (`tag-last-green`,
+#   `summary`), so attempt 2 can move `nightly/last-green` and sends its own report email.
+# - Code safety: the checkout is the default branch (what `workflow_run` runs from), never the
+#   triggering run's head SHA. No secrets; the only token use is the read-only jobs listing and the
+#   one rerun call (`actions: write`).
+#
+# Cost: the repo is public, so GitHub-hosted runners are not billed; at most one extra attempt per
+# night. Kill switch: disable this workflow (Actions tab, or `gh workflow disable
+# nightly-infra-retry.yml`); no release is needed.
+
+on:
+  workflow_run:
+    workflows: ["Nightly dev checks"]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    name: Retry if no runner was available
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt == 1 &&
+      github.event.workflow_run.head_branch == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: tools/nightly
+          persist-credentials: false
+
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          echo '[]' > jobs.json
+          page=1
+          while :; do
+            gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/attempts/${RUN_ATTEMPT}/jobs?per_page=100&page=${page}" --jq '.jobs' > page.json
+            jq -s '.[0] + .[1]' jobs.json page.json > merged.json
+            mv merged.json jobs.json
+            [ "$(jq length page.json)" -ge 100 ] || break
+            page=$((page + 1))
+          done
+          python3 tools/nightly/infra_retry.py \
+            --conclusion "$CONCLUSION" --run-attempt "$RUN_ATTEMPT" \
+            --head-branch "$HEAD_BRANCH" --default-branch "$DEFAULT_BRANCH" \
+            --jobs jobs.json | tee -a "$GITHUB_OUTPUT" > decision.txt
+          {
+            echo "### Nightly infra retry"
+            echo
+            echo "Run ${RUN_ID}, attempt ${RUN_ATTEMPT}"
+            echo
+            sed 's/^/- /' decision.txt
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Re-run failed jobs
+        if: steps.decide.outputs.retry == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/rerun-failed-jobs"

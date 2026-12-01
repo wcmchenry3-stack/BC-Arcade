@@ -33,6 +33,9 @@ name: Nightly dev checks
 #   pings the optional heartbeat URL. Secrets are read by name in `env:` of the steps that need
 #   them. A deduped fallback run sends nothing. A send failure fails the job, after the summary.
 #
+# - Capacity retry (#4119): a night that is red only because a job never got a runner is re-run once
+#   by nightly-infra-retry.yml (a `workflow_run` workflow); nothing in this file changes for it.
+#
 # Cost: the repo is public, so GitHub-hosted runners (Linux and macOS) are not billed; the sims,
 # Maestro and builds cost runner slots only (about 20 concurrent jobs, 5 macOS). Data: perf's
 # game-flow scenario (YachtGameUser, 1 user, 90 s, paced to one game per ~4.3 s) writes about 21

@@ -1,0 +1,557 @@
+[
+  {
+    "conclusion": "success",
+    "name": "gate",
+    "runner_id": 1000242386,
+    "runner_name": "GitHub Actions 1000242386",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Decide whether to run" },
+      { "conclusion": "success", "name": "Say what the gate decided" },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "playwright-full",
+    "runner_id": 1000242390,
+    "runner_name": "GitHub Actions 1000242390",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      {
+        "conclusion": "success",
+        "name": "Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Build Expo web" },
+      { "conclusion": "success", "name": "Install E2E deps" },
+      { "conclusion": "success", "name": "Install Playwright browsers" },
+      { "conclusion": "success", "name": "Run Playwright tests (full suite)" },
+      { "conclusion": "success", "name": "Upload Playwright report" },
+      {
+        "conclusion": "success",
+        "name": "Post Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "android-release-smoke-forced",
+    "runner_id": 1000242387,
+    "runner_name": "GitHub Actions 1000242387",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      {
+        "conclusion": "success",
+        "name": "Run ./.github/actions/android-release-smoke"
+      },
+      {
+        "conclusion": "success",
+        "name": "Post Run ./.github/actions/android-release-smoke"
+      },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "perf / Wake Render service",
+    "runner_id": 1000242397,
+    "runner_name": "GitHub Actions 1000242397",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Resolve target URL" },
+      { "conclusion": "success", "name": "Wake Render free-tier instance" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "android-build / Gradle Build (Debug)",
+    "runner_id": 1000242388,
+    "runner_name": "GitHub Actions 1000242388",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v6" },
+      { "conclusion": "success", "name": "Run actions/setup-node@v7" },
+      { "conclusion": "success", "name": "Run actions/setup-java@v6" },
+      { "conclusion": "success", "name": "Install JS dependencies" },
+      { "conclusion": "success", "name": "Gradle cache" },
+      { "conclusion": "success", "name": "Generate debug keystore for CI" },
+      { "conclusion": "success", "name": "Build Debug APK" },
+      { "conclusion": "success", "name": "Validate APK exists" },
+      { "conclusion": "skipped", "name": "Upload build reports on failure" },
+      { "conclusion": "success", "name": "Post Gradle cache" },
+      { "conclusion": "success", "name": "Post Run actions/setup-java@v6" },
+      { "conclusion": "success", "name": "Post Run actions/setup-node@v7" },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v6" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "ios-build / Xcode Build (no signing)",
+    "runner_id": 1000242391,
+    "runner_name": "GitHub Actions 1000242391",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v6" },
+      { "conclusion": "success", "name": "Run actions/setup-node@v7" },
+      { "conclusion": "success", "name": "Install JS dependencies" },
+      { "conclusion": "success", "name": "Install CocoaPods" },
+      { "conclusion": "skipped", "name": "Verify pod deployment targets" },
+      {
+        "conclusion": "success",
+        "name": "Xcode build (no signing, no simulator)"
+      },
+      { "conclusion": "skipped", "name": "Upload build logs on failure" },
+      { "conclusion": "success", "name": "Post Run actions/setup-node@v7" },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v6" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "perf / Lighthouse CI / Frontend performance (Lighthouse CI)",
+    "runner_id": 1000242389,
+    "runner_name": "GitHub Actions 1000242389",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v6" },
+      { "conclusion": "success", "name": "Run actions/setup-node@v7" },
+      { "conclusion": "success", "name": "Install dependencies" },
+      { "conclusion": "success", "name": "Build frontend" },
+      { "conclusion": "success", "name": "Run Lighthouse CI" },
+      { "conclusion": "success", "name": "Upload Lighthouse results" },
+      { "conclusion": "success", "name": "Post Run actions/setup-node@v7" },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v6" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "cascade-sim / Cascade sim (full suite, 60 and 120 Hz)",
+    "runner_id": 1000242400,
+    "runner_name": "GitHub Actions 1000242400",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      {
+        "conclusion": "success",
+        "name": "Run ./.github/actions/setup-frontend"
+      },
+      {
+        "conclusion": "success",
+        "name": "Play the games and check the baseline bands"
+      },
+      { "conclusion": "success", "name": "Add the table to the job summary" },
+      { "conclusion": "success", "name": "Upload report" },
+      {
+        "conclusion": "success",
+        "name": "Post Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "yacht-sim / Bands (medium-vs-easy)",
+    "runner_id": 1000242393,
+    "runner_name": "GitHub Actions 1000242393",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      {
+        "conclusion": "success",
+        "name": "Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Run gate group" },
+      { "conclusion": "success", "name": "Upload report" },
+      {
+        "conclusion": "success",
+        "name": "Post Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "yacht-sim / Regret (EV-loss vs oracle)",
+    "runner_id": 1000242396,
+    "runner_name": "GitHub Actions 1000242396",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      {
+        "conclusion": "success",
+        "name": "Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Run regret gate" },
+      {
+        "conclusion": "success",
+        "name": "Post Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "yacht-sim / Bands (hard-vs-medium)",
+    "runner_id": 1000242392,
+    "runner_name": "GitHub Actions 1000242392",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      {
+        "conclusion": "success",
+        "name": "Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Run gate group" },
+      { "conclusion": "success", "name": "Upload report" },
+      {
+        "conclusion": "success",
+        "name": "Post Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "hearts-sim / Whole-game report (conservative)",
+    "runner_id": 1000242401,
+    "runner_name": "GitHub Actions 1000242401",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      {
+        "conclusion": "success",
+        "name": "Run ./.github/actions/setup-frontend"
+      },
+      {
+        "conclusion": "success",
+        "name": "Play full games and apply the sanity floor"
+      },
+      { "conclusion": "success", "name": "Add the report to the job summary" },
+      { "conclusion": "success", "name": "Upload report" },
+      {
+        "conclusion": "success",
+        "name": "Post Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "yacht-sim / Bands (hard-vs-easy)",
+    "runner_id": 1000242394,
+    "runner_name": "GitHub Actions 1000242394",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      {
+        "conclusion": "success",
+        "name": "Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Run gate group" },
+      { "conclusion": "success", "name": "Upload report" },
+      {
+        "conclusion": "success",
+        "name": "Post Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "yacht-sim / Bands (self-play)",
+    "runner_id": 1000242395,
+    "runner_name": "GitHub Actions 1000242395",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      {
+        "conclusion": "success",
+        "name": "Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Run gate group" },
+      { "conclusion": "success", "name": "Upload report" },
+      {
+        "conclusion": "success",
+        "name": "Post Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "maestro-android / detect-maestro-scope / Detect Maestro scope",
+    "runner_id": 1000242399,
+    "runner_name": "GitHub Actions 1000242399",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      { "conclusion": "skipped", "name": "Run dorny/paths-filter@v4" },
+      { "conclusion": "skipped", "name": "Detect Expo/React Native bump" },
+      {
+        "conclusion": "success",
+        "name": "Guard against stale full-suite list"
+      },
+      { "conclusion": "success", "name": "Run case \"$PLATFORM\" in" },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "hearts-sim / Principle check (conservative)",
+    "runner_id": 1000242402,
+    "runner_name": "GitHub Actions 1000242402",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      {
+        "conclusion": "success",
+        "name": "Run ./.github/actions/setup-frontend"
+      },
+      {
+        "conclusion": "success",
+        "name": "Check every decision against CONSERVATIVE_AI.md §2.4"
+      },
+      { "conclusion": "success", "name": "Upload report" },
+      {
+        "conclusion": "success",
+        "name": "Post Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "maestro-ios / detect-maestro-scope / Detect Maestro scope",
+    "runner_id": 1000242398,
+    "runner_name": "GitHub Actions 1000242398",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      { "conclusion": "skipped", "name": "Run dorny/paths-filter@v4" },
+      { "conclusion": "skipped", "name": "Detect Expo/React Native bump" },
+      {
+        "conclusion": "success",
+        "name": "Guard against stale full-suite list"
+      },
+      { "conclusion": "success", "name": "Run case \"$PLATFORM\" in" },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "skipped",
+    "name": "hearts-sim / Legacy gate (${{ matrix.group }})",
+    "runner_id": null,
+    "runner_name": null,
+    "status": "completed",
+    "steps": []
+  },
+  {
+    "conclusion": "success",
+    "name": "perf / Load test — read-only polling / Backend load test (Locust)",
+    "runner_id": 1000242404,
+    "runner_name": "GitHub Actions 1000242404",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v6" },
+      { "conclusion": "success", "name": "Run actions/setup-python@v7" },
+      { "conclusion": "success", "name": "Install Locust" },
+      { "conclusion": "success", "name": "Run Locust" },
+      { "conclusion": "success", "name": "Check thresholds" },
+      { "conclusion": "success", "name": "Upload Locust results" },
+      { "conclusion": "success", "name": "Post Run actions/setup-python@v7" },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v6" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "perf / Load test — leaderboard concurrent / Backend load test (Locust)",
+    "runner_id": 1000242403,
+    "runner_name": "GitHub Actions 1000242403",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v6" },
+      { "conclusion": "success", "name": "Run actions/setup-python@v7" },
+      { "conclusion": "success", "name": "Install Locust" },
+      { "conclusion": "success", "name": "Run Locust" },
+      { "conclusion": "success", "name": "Check thresholds" },
+      { "conclusion": "success", "name": "Upload Locust results" },
+      { "conclusion": "success", "name": "Post Run actions/setup-python@v7" },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v6" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "success",
+    "name": "perf / Load test — game flow / Backend load test (Locust)",
+    "runner_id": 1000242405,
+    "runner_name": "GitHub Actions 1000242405",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v6" },
+      { "conclusion": "success", "name": "Run actions/setup-python@v7" },
+      { "conclusion": "success", "name": "Install Locust" },
+      { "conclusion": "success", "name": "Run Locust" },
+      { "conclusion": "success", "name": "Check thresholds" },
+      { "conclusion": "success", "name": "Upload Locust results" },
+      { "conclusion": "success", "name": "Post Run actions/setup-python@v7" },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v6" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "skipped",
+    "name": "perf / Load test — replay ingestion",
+    "runner_id": null,
+    "runner_name": null,
+    "status": "completed",
+    "steps": []
+  },
+  {
+    "conclusion": "success",
+    "name": "maestro-android / Maestro Android smoke",
+    "runner_id": 1000242406,
+    "runner_name": "GitHub Actions 1000242406",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Free disk space" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Run actions/setup-java@v6" },
+      { "conclusion": "success", "name": "Run gradle/actions/setup-gradle@v6" },
+      {
+        "conclusion": "success",
+        "name": "Run ./.github/actions/setup-frontend"
+      },
+      { "conclusion": "success", "name": "Enable KVM" },
+      {
+        "conclusion": "success",
+        "name": "Run ./.github/actions/maestro-install"
+      },
+      { "conclusion": "success", "name": "Generate debug keystore for CI" },
+      { "conclusion": "success", "name": "Build debug APK" },
+      { "conclusion": "success", "name": "Disk and memory after build" },
+      {
+        "conclusion": "success",
+        "name": "Download the emulator system image (retried)"
+      },
+      {
+        "conclusion": "success",
+        "name": "Run Maestro flows on Android emulator"
+      },
+      { "conclusion": "success", "name": "Write job summary" },
+      { "conclusion": "skipped", "name": "Maestro failure details" },
+      { "conclusion": "success", "name": "Cap media size" },
+      { "conclusion": "success", "name": "Upload Maestro results" },
+      { "conclusion": "success", "name": "Upload screenshots and recordings" },
+      { "conclusion": "success", "name": "List opted-in media names" },
+      { "conclusion": "skipped", "name": "Upload failure screenshots" },
+      {
+        "conclusion": "success",
+        "name": "Post Run ./.github/actions/setup-frontend"
+      },
+      {
+        "conclusion": "success",
+        "name": "Post Run gradle/actions/setup-gradle@v6"
+      },
+      { "conclusion": "success", "name": "Post Run actions/setup-java@v6" },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "cancelled",
+    "name": "maestro-ios / Maestro iOS smoke",
+    "runner_id": 0,
+    "runner_name": "",
+    "status": "completed",
+    "steps": []
+  },
+  {
+    "conclusion": "skipped",
+    "name": "maestro-ios / Comment Maestro iOS media",
+    "runner_id": null,
+    "runner_name": null,
+    "status": "completed",
+    "steps": []
+  },
+  {
+    "conclusion": "success",
+    "name": "tag-last-green",
+    "runner_id": 1000242410,
+    "runner_name": "GitHub Actions 1000242410",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Move nightly/last-green" },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  },
+  {
+    "conclusion": "skipped",
+    "name": "maestro-android / Comment Maestro Android media",
+    "runner_id": null,
+    "runner_name": null,
+    "status": "completed",
+    "steps": []
+  },
+  {
+    "conclusion": "success",
+    "name": "summary",
+    "runner_id": 1000242411,
+    "runner_name": "GitHub Actions 1000242411",
+    "status": "completed",
+    "steps": [
+      { "conclusion": "success", "name": "Set up job" },
+      { "conclusion": "success", "name": "Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Write the run summary" },
+      { "conclusion": "success", "name": "Upload the report" },
+      { "conclusion": "success", "name": "Heartbeat" },
+      { "conclusion": "success", "name": "Build and send the report email" },
+      { "conclusion": "success", "name": "Post Run actions/checkout@v7" },
+      { "conclusion": "success", "name": "Complete job" }
+    ]
+  }
+]
