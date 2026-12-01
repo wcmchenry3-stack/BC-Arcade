@@ -122,3 +122,42 @@ def test_cli_unreadable_jobs_fails_closed(tmp_path):
     out = run_cli(tmp_path, "not json").stdout.splitlines()
     assert out[0] == "retry=false"
     assert "unreadable" in out[1]
+
+
+# The full attempt-1 job list of the incident run (#4119), trimmed to the fields the rule reads.
+INCIDENT_JOBS = HERE / "fixtures" / "run_46603238637_jobs.json"
+
+
+def test_incident_run_job_list_retries_through_the_cli():
+    out = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            "--conclusion",
+            "failure",
+            "--run-attempt",
+            "1",
+            "--head-branch",
+            "dev",
+            "--default-branch",
+            "dev",
+            "--jobs",
+            str(INCIDENT_JOBS),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    assert out[0] == "retry=true"
+    assert (
+        out[1] == "reason=only jobs that never got a runner failed: maestro-ios / Maestro iOS smoke"
+    )
+
+
+def test_incident_run_with_one_real_failure_does_not_retry():
+    jobs = json.loads(INCIDENT_JOBS.read_text())
+    sim = next(j for j in jobs if j["name"].startswith("cascade-sim"))
+    sim["conclusion"] = "failure"
+    retry, reason = decide(jobs)
+    assert not retry
+    assert "cascade-sim" in reason
