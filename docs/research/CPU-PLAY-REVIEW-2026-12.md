@@ -184,7 +184,7 @@ The bot's moon rate halves and its win share falls from 10.5 % to 1.3 %, below t
 3. **Yacht — no fix needed.** Hard plays as designed, the replay data is consistent, and the score gap to the simulator is luck.
 4. **Yacht — owner decision: a win-aware top tier?** Filed as #4126 (`blocked:owner-decision`). Playing to win instead of to score is worth about +2 pp win chance a game. It needs a precomputed score-distribution table or on-device rollouts. Only worth it for a new, stronger level (e.g. "Expert"). Hard already beats you 59 % of decided games.
 5. **Yacht — vary the difficulty.** The maintained grading tool is #4127. All 193 games were Hard. The same oracle-regret check on Easy and Medium games would confirm their designed slips (λ 0 / 0.4) behave live as they do in the simulator.
-6. **Yacht UI (minor):** Already covered by #4092 (the zero-score confirm, in device QA). consider a confirm when scoring 0 in a box while another open box would score (game 55, round 12 looks like a mis-tap).
+6. **Yacht UI (minor):** Already covered by #4092 (the zero-score confirm, in device QA). It suggested a confirm when scoring 0 in a box while another open box would score (game 55, round 12 looks like a mis-tap).
 
 ## Reproducing
 
