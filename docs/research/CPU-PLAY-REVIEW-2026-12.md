@@ -139,12 +139,48 @@ Quick prototypes of the obvious fixes (temporary local edits, reverted; not ship
 
 None of these comes close to the legacy table's 2.7 %, and none hurts normal play. A fix needs the _active_ part of the legacy defense: break the moon by getting any non-shooter to win a pointed trick early, and keep or lead a heart stopper. Small threshold changes are not enough.
 
+### Owner direction (5 Dec) and a prototype of it
+
+The owner plays an aggressive moon game, so the live rate overstates what most players will see. The direction for the defense:
+
+- **Notice sooner.** A bold move might be a player who does not know what they are doing, or one with a plan; treat it as a threat early.
+- **Once a moon is on, someone else must take a point, and that can be me.** Taking a trick, even one with Q♠, is better than letting a moon through: 13 to me beats 26 to me and everyone else. It also keeps the game going, where a moon can push another player over 100 before anyone can react.
+- **Each computer acts alone, on its own view.** A computer sees only its own hand and the cards played. It cannot count on another computer to cover. If it sees a moon threat, it takes full action itself.
+
+Conservative stays conservative otherwise: no moon attempts of its own and no extra risk outside a threat.
+
+**Which half leaks: pass or play?** Mixing the two (moon-bot table, 300 games each):
+
+| Pass / play                                    | Bot moons | Bot win share | Schemer proxy win share (normal play) |
+| ---------------------------------------------- | --------: | ------------: | ------------------------------------: |
+| Conservative pass / Conservative play (shipped) |    20.4 % |        10.5 % |                                 6.8 % |
+| Legacy (Cautious) pass / Conservative play     |    18.8 % |        10.0 % |                                 8.3 % |
+| Conservative pass / legacy (Cautious) play     |     4.5 % |         0.3 % |                                33.7 % |
+| Legacy pass / legacy play                      |     3.0 % |         0.7 % |                                42.5 % |
+
+**The leak is the play, not the pass.** Conservative's pass is fine with a defending player behind it. The legacy play defends but is far weaker in normal play (a Schemer proxy wins 34–43 % against it, against 7 % against Conservative).
+
+**Prototype of the owner's rule** (temporary edits, reverted). Each computer, on its own view:
+
+1. **Threat:** one opponent holds every point taken (from the first point), or has won every trick so far (3+).
+2. **Follow:** if the threat is winning the trick or still to play, win it with the highest card that beats the current winner. This applies to any trick, pointed or not, Q♠ inside included.
+3. **Discard:** never feed hearts or Q♠ onto a trick the threat is winning or can overtake; no Q♠ under the threat's A♠/K♠.
+4. **Lead:** lead to win (the top heart once hearts are broken, otherwise the card fewest out cards beat), instead of the safest loser.
+
+| Step added                                          | Bot moons | Bot win share | Schemer proxy (normal play) |
+| --------------------------------------------------- | --------: | ------------: | --------------------------: |
+| Shipped                                             |    20.4 % |        10.5 % |                       6.8 % |
+| 1 + 2 + 3 (threat from 1 point or 3 straight tricks) |    12.8 % |         5.7 % |                       8.7 % |
+| 1 + 2 + 3 + 4 (lead to win)                          |   **9.6 %** |     **1.3 %** |                   8.2–9.2 % |
+
+The bot's moon rate halves and its win share falls from 10.5 % to 1.3 %, below the legacy table's. Normal play barely moves (the Schemer proxy's share is within about 2 points; 300 games give roughly ±1.5). The rest of the gap to about 3 % is tuning for the story, not a new idea: when to lead which heart, whether the 3-trick signal should also cover "won every trick with high cards", and keeping a stopper in the pass.
+
 ---
 
 ## Recommendations
 
-1. **Hearts — redesign Conservative's moon defense (high priority).** This is the main finding: a careful human can shoot the moon in a third of hands. Proposed story: add an active moon-defense principle to the rulebook. Port the legacy `rateMoonThreat` idea: threat from 2–4 points; prefer a card that lets any non-shooter win a pointed trick; keep a heart stopper through the pass when the receiver could shoot; and let the moon guard outrank the Q♠ dump. **Acceptance gate:** `moonShooterPolicy` vs 3 × Conservative at or below about 3 % of hands over 1,000+ games, with Conservative's normal strength unchanged (win share vs the legacy table and vs a Schemer proxy within noise). The moon-bot table above should become a standing simulator gate so this cannot regress.
-2. **Hearts — owner decision:** should Conservative's _pass_ change (keep a stopper / not pass all high hearts to the next player)? It is the textbook pass, and the rulebook says so deliberately, but it is the main source of the human's moon material. The simulation says it is worth about 3 points of moon rate on its own.
+1. **Hearts — an active moon defense for Conservative (high priority), per the owner's direction above.** Add it to the rulebook as a principle that outranks P5's queen dump and P1's duck while a threat is on. The threat: one opponent holds every point, from the first point, or has won every trick so far. The response, each computer on its own: win tricks the threat is winning or can still overtake (Q♠ included), never feed it points, and lead to win. **Acceptance gate:** `moonShooterPolicy` vs 3 × Conservative at or below about 3–5 % of hands and its win share at or below about 2 % over 1,000+ games, with normal strength unchanged (a Schemer proxy's win share against 3 × Conservative within noise of today's, and Conservative still clearly ahead of the legacy table). The moon-bot table should become a standing simulator gate. The prototype above reaches 9.6 % / 1.3 %.
+2. **Hearts — pass (lower priority).** The pass is not where the moon leaks (the mixing table), so keep the textbook pass unless the tuned defense still falls short; keeping one A♥/K♥ stopper is then the first thing to try.
 3. **Yacht — no fix needed.** Hard plays as designed, the replay data is consistent, and the score gap to the simulator is luck.
 4. **Yacht — owner decision: a win-aware top tier?** Playing to win instead of to score is worth about +2 pp win chance a game. It needs a precomputed score-distribution table or on-device rollouts. Only worth it for a new, stronger level (e.g. "Expert"). Hard already beats you 59 % of decided games.
 5. **Yacht — vary the difficulty.** All 193 games were Hard. The same oracle-regret check on Easy and Medium games would confirm their designed slips (λ 0 / 0.4) behave live as they do in the simulator.
