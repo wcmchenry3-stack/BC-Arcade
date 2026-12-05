@@ -64,13 +64,13 @@ The computer maximises its _own expected score_. In a head-to-head game the goal
 | Sample                               | Late decisions | Expected-score choice also best for winning | Win-chance choice clearly better | Win chance gained per game |
 | ------------------------------------ | -------------: | ------------------------------------------: | -------------------------------: | -------------------------: |
 | Your 64 games (live)                 |            673 |                                       77 % (rest within noise) |                         27 (4 %) |                   **+1.9 pp** |
-| 300 simulated Hard-vs-Hard games | _pending: run in progress_ | | | |
+| 300 simulated Hard-vs-Hard games   |          3,394 |                                       78 % (rest within noise) |                         93 (3 %) |                   **+1.8 pp** |
 
 **Examples from your games.**
 
 - Game 39, round 12, computer 196 vs you 201, dice 4-2-3-4-3: expected score says scratch Four of a Kind (keep Threes open for later), win chance **68 %**; scoring Threes now wins **96 %**.
 - Game 42, round 13, computer 212 vs you 249 (your card finished), first roll 2-6-3-3-3, only Large Straight open and Yacht already scored 50. A Yacht of threes would be worth 140 (100 Yacht bonus plus 40 in Large Straight under the Joker rule), so expected score says keep 3-3-3: **9 %** to win. But any 40 wins the game, so going for the straight instead wins about **17 %** (at least: the study only tried the five best holds by expected score). The score-maximiser chases points it does not need.
-- Most switches are small (1–5 pp) and come from rounds 10–13 when the score gap is within about 30 points.
+- Most switches are small (1–5 pp). In the simulation they fall in rounds 10–13 (89 of 93), 54 of them holds and 39 category choices. The big ones are endgames where the score needed is known. Example: 37 behind in round 12 with 4-2-3-2-2, expected score says Ones (3.5 % to win), but scratching Yacht keeps a 51 % chance alive.
 
 **What a fix would cost.** A win-aware Hard needs, for each late decision, either rollouts (the study used ~1 s per decision on a laptop-class CPU: too slow for a phone turn) or a precomputed table of final-score distributions per state, from which P(win) against the opponent's distribution is cheap. That is a real piece of work for a ~2-point win-rate gain. It also makes Hard _stronger_, where today Hard already wins 106 of 180 decided games against you (59 %). Worth doing only if a stronger top tier is wanted (for example an "Expert" level), not to fix a bug.
 
