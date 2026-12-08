@@ -71,14 +71,54 @@ The CI/script-only simulators live outside `src/` in `frontend/tooling/` (#2969)
 
 The Hearts, Yacht and Star Swarm balance simulators and the Yacht oracle table builder are not part of the app. They live in `frontend/tooling/<game>/` and only the repo-root scripts (`scripts/simulate-*.ts`, `tools/generators/build-yacht-oracle.ts`), their own tests and the sim-gate workflows use them:
 
-| Path                                  | What                                                                           | CLI                                      |
-| ------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------- |
-| `frontend/tooling/hearts/`            | Principle checker, duplicate-deal harness, legacy SPRT gate, regret reference  | `tools/sim/simulate-hearts.ts`           |
-| `frontend/tooling/yacht/`             | Paired-dice harness, stats, calibration bands                                  | `tools/sim/simulate-yacht.ts`            |
-| `frontend/tooling/yacht/oracleBuild/` | Offline retrograde solver for `src/game/yacht/oracle/oracleTable.generated.ts` | `tools/generators/build-yacht-oracle.ts` |
-| `frontend/tooling/starswarm/`         | Buddy balance harness, engine variants, presets, asteroid-awareness sim        | `tools/sim/simulate-starswarm.ts`        |
+| Path                                   | What                                                                           | CLI                                      |
+| -------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------- |
+| `frontend/tooling/hearts/`             | Principle checker, duplicate-deal harness, legacy SPRT gate, regret reference  | `tools/sim/simulate-hearts.ts`           |
+| `frontend/tooling/yacht/`              | Paired-dice harness, stats, calibration bands                                  | `tools/sim/simulate-yacht.ts`            |
+| `frontend/tooling/yacht/liveRegret.ts` | Grades recorded computer decisions against the oracle, per difficulty (#4127)  | `tools/sim/yacht-live-regret.ts`         |
+| `frontend/tooling/yacht/oracleBuild/`  | Offline retrograde solver for `src/game/yacht/oracle/oracleTable.generated.ts` | `tools/generators/build-yacht-oracle.ts` |
+| `frontend/tooling/starswarm/`          | Buddy balance harness, engine variants, presets, asteroid-awareness sim        | `tools/sim/simulate-starswarm.ts`        |
 
 - **Run a simulator** from the repo root: `npx --prefix frontend tsx tools/sim/simulate-hearts.ts --check-principles --hands 2000` (each script's header lists its flags).
+- **Yacht live regret (#4127).** Grades the computer's recorded decisions (holds, stops, category choices) per difficulty against the exact oracle (λ = 1). Offline, run by hand against the dev database; never schedule it against production.
+
+  ```bash
+  npx --prefix frontend tsx tools/sim/yacht-live-regret.ts games.txt                        # lines `n|outcome|difficulty|turns`
+  npx --prefix frontend tsx tools/sim/yacht-live-regret.ts games.txt --difficulty hard      # difficulty for lines that have none
+  ```
+
+  It prints, per difficulty: decision counts, mean EV-loss for holds and categories (against the oracle and against the tier's own best), the loss the tier's softmax is expected to make at those same positions, the bands (optimal / ≤1 / 1–3 / >3) and the worst 10 decisions with dice and scorecard. A decision losing more than the tier's `maxLoss` (Easy 10, Medium 5, Hard 3) against the tier's own values is printed as `ERROR` and the exit code is 1. Games whose computer turns miss rolls (`ro`, resumed mid-game) or whose rounds do not run 1..n are skipped and counted. About 3 s for 65 games.
+
+  Export (read-only, dev Supabase). One line per game, a turn is `<seat><round>:<rolls>><category index>[!<ro>]`; the computer's turns (seat 1) keep every roll as `ddddd[.mask]`, the human's only the final dice. The difficulty is in the `game_started` event's `difficulty`:
+
+  ```sql
+  with gs as (
+   select g.id, g.outcome, row_number() over (order by g.started_at) rn,
+          (select e.data->>'difficulty' from game_events e join event_types et on et.id=e.event_type_id
+            where e.game_id=g.id and et.name='game_started' limit 1) difficulty
+   from games g join game_types gt on gt.id=g.game_type_id and gt.name='yacht'
+   where exists (select 1 from game_events e join event_types et on et.id=e.event_type_id
+                 where e.game_id=g.id and et.name='turn_completed')),
+  tt as (
+   select gs.rn, e.event_index, (e.data->'actor'->>'seat') seat, e.data->'rolls' rolls,
+    (e.data->'actor'->>'seat') || (e.data->>'r') || ':' tag,
+    '>' || (e.data->'s'->>0) || coalesce('!'||(e.data->>'ro'),'') sfx
+   from gs join game_events e on e.game_id=gs.id
+   join event_types et on et.id=e.event_type_id and et.name='turn_completed'),
+  t2 as (select rn, event_index, tag ||
+    case when seat='1' then (select string_agg((select string_agg(d::text,'' order by o)
+           from jsonb_array_elements_text(ro->0) with ordinality a(d,o)) || coalesce('.'||(ro->>1),''), ',' order by ri)
+         from jsonb_array_elements(rolls) with ordinality b(ro,ri))
+    else (select string_agg(d::text,'' order by o) from jsonb_array_elements_text(rolls->-1->0) with ordinality a(d,o)) end
+    || sfx tok from tt)
+  select string_agg(line, E'\n' order by rn) from (
+   select rn, rn::text || '|' || (select outcome from gs g2 where g2.rn=t2.rn) || '|' ||
+          coalesce((select difficulty from gs g2 where g2.rn=t2.rn),'hard') || '|' ||
+          string_agg(tok,';' order by event_index) line from t2 group by rn) z;
+  ```
+
+  Save the single result cell to `games.txt`. Solo games (no computer turns) are skipped by the tool. Keep exports out of the repo.
+
 - **Tests** sit in `frontend/tooling/<game>/__tests__/` and run under the jest project `tooling` (the app's tests are the `app` project). Plain `npx jest` runs both; `npx jest --selectProjects tooling` runs only the simulators'. Their smoke runs (`ai.simulate.test.ts`, `ai.calibrate.test.ts`, the `fast` Star Swarm preset) still run in every PR with the rest of Jest.
 - **Type-check:** `npm run typecheck` checks the app (`tsconfig.typecheck.json`, which excludes `tooling/`) and then `tsconfig.tooling.json` (`tooling/**` plus `tools/sim/*.ts` and `tools/generators/*.ts`, with Node and Jest types).
 - **Boundary:** app code must not import `tooling/` (an eslint `no-restricted-imports` rule fails the lint), so nothing in it can reach the Metro bundle. Tooling imports app modules (engines, AI) by relative path into `src/`.
