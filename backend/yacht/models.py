@@ -16,7 +16,7 @@ from pydantic import (
 
 from observability.report import report_rejected_result
 
-AiDifficulty = Literal["easy", "medium", "hard"]
+AiDifficulty = Literal["easy", "medium", "hard", "expert"]
 YachtMode = Literal["solo", "vs"]
 
 logger = logging.getLogger(__name__)

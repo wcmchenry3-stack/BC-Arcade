@@ -4,7 +4,7 @@
 **Tier:** Free in the v1.0 store build  
 **Status:** In development
 
-BC Arcade Yacht is a 13-round dice-scoring game with solo play and a vs-computer mode. The computer difficulties now share one oracle-backed decision engine and are weakened through bounded foresight/noise rather than separate hand-authored “brains.”
+BC Arcade Yacht is a 13-round dice-scoring game with solo play and a vs-computer mode. The computer difficulties now share one oracle-backed decision engine and are weakened through bounded foresight/noise rather than separate hand-authored “brains.” Expert (#4126) plays the same engine with no slips and, late in the game, plays to win rather than to score.
 
 Shared session, offline, result-card, leaderboard and Stats behavior lives in [GAME-CONTRACT.md](../GAME-CONTRACT.md) and [LEADERBOARDS.md](../LEADERBOARDS.md). This file owns Yacht-specific rules, scoring and AI behavior.
 
@@ -178,9 +178,9 @@ How it is built: the tumble runs on the UI thread (Reanimated): one shared value
 
 ## Computer opponent
 
-### One engine, three handicaps
+### One engine, four tiers
 
-Since #2246, Easy, Medium and Hard all evaluate decisions from the same optimal-play oracle.
+Since #2246, Easy, Medium and Hard all evaluate decisions from the same optimal-play oracle. Expert (#4126) uses it too; see [Expert: playing to win](#expert-playing-to-win-4126).
 
 For a candidate move, a tier values:
 
@@ -199,6 +199,7 @@ Current parameters:
 | Easy       |         0.0 |             3 |         10 | Greedy/short-sighted; does not plan for future scorecard value  |
 | Medium     |         0.4 |             1 |          5 | Partial future planning with smaller slips                      |
 | Hard       |         1.0 |           0.5 |          3 | Near-optimal oracle valuation with very small bounded variation |
+| Expert     |         1.0 |             0 |          0 | No slips; from round 9 picks the move with the best win chance  |
 
 This is a **structural** difficulty ladder: even if random variation is removed, the tiers still value future scorecard state differently.
 
@@ -218,6 +219,29 @@ At scoring time, the AI evaluates every legal category, including Joker rules, a
 - plus the tier's foresight-weighted optimal continuation value.
 
 It then applies the same bounded near-best selection model.
+
+### Expert: playing to win (#4126)
+
+Easy to Hard maximise their own expected score and ignore the opponent. Expert does that too in rounds 1 to 8 (Hard with temperature 0, so it never slips). From round 9, when both scorecards have at most 5 open boxes (or the opponent has finished), it scores every hold and category by its **chance of winning**:
+
+`P(my total + points banked now + X > opponent's total + Y)`, ties counting half,
+
+where X and Y are each player's points still to come if they play for expected score from there. Expected points only break ties between equal win chances (weight 1e-6 per point), so a decided game is still played for points. Example from the issue: round 13, only Large Straight open, holding 3-4-5-5-5 with two rolls left and 37 points behind a finished opponent. Hard keeps 5-5-5 (expected points); Expert keeps 3-4-5, because only the straight's 40 can win.
+
+The spread of X and Y comes from offline tables (`oracle/winTable.generated.ts`, built by `tools/generators/build-yacht-win-table.ts` from the EV table, about 22 minutes):
+
+- **2 or fewer open boxes:** the exact distribution of the points still to come, in 1/1023 steps, each distinct shape stored once.
+- **3 to 5 open boxes:** its standard deviation (quarter points); the win chance uses a normal with the EV table's mean.
+
+The normal curve is the weak part. The table's means and standard deviations match Monte Carlo rollouts closely, but the real distributions are lumpy (the 50-point Yacht, the +100 Joker bonus and the +35 upper bonus). In review, spot checks in rounds 9–10 found win chances off by 4–10 percentage points (for example 0.59 estimated vs 0.70 by rollout). With 2 or fewer boxes open, the exact distributions match rollouts within noise. Some of the error cancels when two options are compared, and the gate still passes, but rounds 9–10 are where Expert is least accurate.
+
+If the tables fail to decode, Expert stops trying and plays the rest of the game as Hard with no slips.
+
+Replay turns from an Expert game still record `ev` from the EV table, so Expert's win-aware choices can look like expected-score mistakes in replays and EV-regret views (`liveRegret.ts` does not grade Expert games).
+
+The tables are about 170 KB of the bundle (see [PERFORMANCE.md](../PERFORMANCE.md)) and are decoded once, in about 55 ms on a laptop, when an Expert game starts (`preloadWinTables`). An Expert turn costs about the same as a Hard one (`frontend/tooling/yacht/benchTurns.ts`: mean 1.7 ms vs 1.6 ms per turn, worst 7 ms, on a laptop).
+
+Strength, gated in CI ([TESTING.md](../TESTING.md#yacht-ai-simulation--two-layer-model-2245)): Expert beats shipped Hard in 53.1% [51.1%, 55.2%] of games (2,000 paired games) and Hard with no slips in 52.0% [51.1%, 52.8%] (4,000 games). Its mean score is about 1 point lower than Hard's: it gives up points to win.
 
 ### Measured strength
 
@@ -301,7 +325,7 @@ Server rules: **the result is never rejected for its card** (a 400 on `/complete
 Creation metadata:
 
 - `mode`: `solo` or `vs`;
-- `difficulty`: Easy/Medium/Hard for vs mode only.
+- `difficulty`: Easy/Medium/Hard/Expert for vs mode only (the backend accepts `expert` since #4126; it must deploy before an app build offers Expert).
 
 Finished result data can include:
 

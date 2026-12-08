@@ -28,6 +28,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       - "frontend/src/game/yacht/ai*.ts"
+      - "frontend/src/game/yacht/winChance.ts"
       - "frontend/src/game/yacht/engine.ts"
       - "frontend/src/game/yacht/oracle/**"
       - "frontend/tooling/yacht/**"
@@ -57,8 +58,10 @@ jobs:
       fail-fast: false
       matrix:
         # Keep in sync with GATE_GROUPS in frontend/tooling/yacht/gate.ts
-        # (gate.test.ts fails if a group listed there is missing here).
-        group: [hard-vs-easy, hard-vs-medium, medium-vs-easy, self-play]
+        # (gate.test.ts fails if a group listed there is missing here; it reads
+        # this one-line list, hence the prettier-ignore).
+        # prettier-ignore
+        group: [hard-vs-easy, hard-vs-medium, medium-vs-easy, self-play, expert-vs-hard, expert-vs-hard-t0]
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-frontend

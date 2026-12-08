@@ -151,6 +151,19 @@ def test_invalid_metadata_is_422(client: TestClient, metadata: dict) -> None:
     assert r.status_code == 422, r.text
 
 
+async def test_expert_vs_game_is_accepted_and_stored(client: TestClient) -> None:
+    """#4126: a game against the Expert computer is recorded like the other difficulties."""
+    game_id = _play(client, _sid(), 260, metadata=_vs("expert"), outcome="win")
+    row = await _row(game_id)
+    assert row.game_metadata["mode"] == "vs"
+    assert row.game_metadata["difficulty"] == "expert"
+
+
+def test_unknown_difficulty_is_still_422(client: TestClient) -> None:
+    r = _create(client, _sid(), {"mode": "vs", "difficulty": "master"})
+    assert r.status_code == 422, r.text
+
+
 async def test_duration_is_recorded(client: TestClient) -> None:
     game_id = _play(client, _sid(), 150, metadata=SOLO, duration_ms=123_456)
     assert (await _row(game_id)).duration_ms == 123_456

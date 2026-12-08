@@ -20,13 +20,13 @@
  * bands; mean-score CIs are ±2.4–4.9 points against ±10-point bands.
  */
 
-import type { AiDifficulty } from "../../src/game/yacht/types";
+import type { SimPlayer } from "./harness";
 import { difference, formatEstimate, type Estimate, type MatchupReport } from "./stats";
 
 export interface GateMatchup {
   readonly id: string;
-  readonly a: AiDifficulty;
-  readonly b: AiDifficulty;
+  readonly a: SimPlayer;
+  readonly b: SimPlayer;
   readonly seed: number;
   /** Default game count (a multiple of 4) — see the power notes on GATE_BANDS. */
   readonly games: number;
@@ -39,6 +39,10 @@ export const GATE_MATCHUPS: readonly GateMatchup[] = [
   { id: "easy-self", a: "easy", b: "easy", seed: 13, games: 1000 },
   { id: "medium-self", a: "medium", b: "medium", seed: 14, games: 1000 },
   { id: "hard-self", a: "hard", b: "hard", seed: 15, games: 1000 },
+  // Expert (#4126): against shipped Hard, and against Hard with no slips,
+  // which isolates what playing for the win adds (≈ +1 pp, so 4,000 games).
+  { id: "expert-vs-hard", a: "expert", b: "hard", seed: 17, games: 2000 },
+  { id: "expert-vs-hard-t0", a: "expert", b: "hard-t0", seed: 18, games: 4000 },
 ];
 
 /**
@@ -51,6 +55,8 @@ export const GATE_GROUPS: Readonly<Record<string, readonly string[]>> = {
   "hard-vs-medium": ["hard-vs-medium"],
   "medium-vs-easy": ["medium-vs-easy"],
   "self-play": ["easy-self", "medium-self", "hard-self"],
+  "expert-vs-hard": ["expert-vs-hard"],
+  "expert-vs-hard-t0": ["expert-vs-hard-t0"],
 };
 
 /** @public Used by tools/sim/simulate-yacht.ts (outside knip's workspace; #2969). */
@@ -70,6 +76,11 @@ export interface Band {
   readonly max?: number;
   /** Require mean > min rather than mean >= min (orderings). */
   readonly strictMin?: boolean;
+  /**
+   * Require the 95% CI's lower end above this (the effect is real, not just
+   * a positive mean). Checked on top of `min` / `max`.
+   */
+  readonly ciLowAbove?: number;
   readonly percent?: boolean;
 }
 
@@ -77,6 +88,7 @@ const report = (reports: Reports, id: string): MatchupReport => reports[id]!;
 const a = (id: string) => (r: Reports) => report(r, id).players.a;
 const b = (id: string) => (r: Reports) => report(r, id).players.b;
 const pooled = (id: string) => (r: Reports) => report(r, id).players.pooled;
+const winRate = (id: string) => (r: Reports) => report(r, id).aWinRate;
 
 /** Win-rate and order-effect bands for an A-vs-B matchup (±5pp around the measured win rate). */
 function matchupBands(id: string, winMin: number, winMax: number, note: string): Band[] {
@@ -85,7 +97,7 @@ function matchupBands(id: string, winMin: number, winMax: number, note: string):
       id: `${id}:win-rate`,
       description: `${note}; ties count half, both turn orders`,
       matchups: [id],
-      metric: (r) => report(r, id).aWinRate,
+      metric: winRate(id),
       min: winMin,
       max: winMax,
       percent: true,
@@ -269,6 +281,39 @@ export const GATE_BANDS: readonly Band[] = [
     (p) => p.yachtZeroRate,
     true
   ),
+
+  // Expert (#4126). It reads the opponent's scorecard, so the order effect
+  // is no longer 0 by construction; the ±5pp guard still applies. Measured
+  // (2026-12-08, the bands' seeds): vs Hard 53.1% [51.1%, 55.2%], order
+  // effect -0.5pp [-1.5, 0.5]; vs hard-t0 52.0% [51.1%, 52.8%], order effect
+  // +0.5pp [-0.3, 1.3]. A replication at seed 19 gave 51.1% [50.2%, 52.1%].
+  {
+    id: "expert-vs-hard:win-rate",
+    description: "Expert beats shipped Hard by at least 1.5pp (#4126 AC); ties count half",
+    matchups: ["expert-vs-hard"],
+    metric: winRate("expert-vs-hard"),
+    min: 0.515,
+    percent: true,
+  },
+  {
+    id: "expert-vs-hard:order-effect",
+    description: "Expert's win rate moving first minus moving second",
+    matchups: ["expert-vs-hard"],
+    metric: (r) => report(r, "expert-vs-hard").orderEffect,
+    min: -0.05,
+    max: 0.05,
+    percent: true,
+  },
+  {
+    id: "expert-vs-hard-t0:win-rate",
+    description:
+      "Playing for the win beats Hard with no slips: the CI's lower end is above 50% (#4126 AC)",
+    matchups: ["expert-vs-hard-t0"],
+    metric: winRate("expert-vs-hard-t0"),
+    min: 0.5,
+    ciLowAbove: 0.5,
+    percent: true,
+  },
 ];
 
 export type BandStatus = "pass" | "fail" | "skipped";
@@ -286,7 +331,8 @@ function boundsText(band: Band): string {
   const f = (x: number) => (band.percent ? `${(x * 100).toFixed(1)}%` : String(x));
   const lo = band.min === undefined ? "" : `${band.strictMin ? ">" : "≥"} ${f(band.min)}`;
   const hi = band.max === undefined ? "" : `≤ ${f(band.max)}`;
-  return [lo, hi].filter(Boolean).join(" and ");
+  const ci = band.ciLowAbove === undefined ? "" : `CI low > ${f(band.ciLowAbove)}`;
+  return [lo, hi, ci].filter(Boolean).join(" and ");
 }
 
 export function checkBand(band: Band, reports: Reports): BandResult {
@@ -303,7 +349,8 @@ export function checkBand(band: Band, reports: Reports): BandResult {
   const aboveMin =
     band.min === undefined || (band.strictMin ? est.mean > band.min : est.mean >= band.min);
   const belowMax = band.max === undefined || est.mean <= band.max;
-  const pass = aboveMin && belowMax;
+  const ciAbove = band.ciLowAbove === undefined || est.ciLow > band.ciLowAbove;
+  const pass = aboveMin && belowMax && ciAbove;
   const inconclusive =
     (band.min !== undefined && est.ciLow < band.min && est.ciHigh > band.min) ||
     (band.max !== undefined && est.ciLow < band.max && est.ciHigh > band.max);

@@ -69,15 +69,16 @@ The CI/script-only simulators live outside `src/` in `frontend/tooling/` (#2969)
 
 ### Simulators (`frontend/tooling/`, #2969)
 
-The Hearts, Yacht and Star Swarm balance simulators and the Yacht oracle table builder are not part of the app. They live in `frontend/tooling/<game>/` and only the repo-root scripts (`scripts/simulate-*.ts`, `tools/generators/build-yacht-oracle.ts`), their own tests and the sim-gate workflows use them:
+The Hearts, Yacht and Star Swarm balance simulators and the Yacht oracle and win-table builders are not part of the app. They live in `frontend/tooling/<game>/` and only the repo-root scripts (`scripts/simulate-*.ts`, `tools/generators/build-yacht-oracle.ts`, `tools/generators/build-yacht-win-table.ts`), their own tests and the sim-gate workflows use them:
 
-| Path                                   | What                                                                           | CLI                                      |
-| -------------------------------------- | ------------------------------------------------------------------------------ | ---------------------------------------- |
-| `frontend/tooling/hearts/`             | Principle checker, duplicate-deal harness, legacy SPRT gate, regret reference  | `tools/sim/simulate-hearts.ts`           |
-| `frontend/tooling/yacht/`              | Paired-dice harness, stats, calibration bands                                  | `tools/sim/simulate-yacht.ts`            |
-| `frontend/tooling/yacht/liveRegret.ts` | Grades recorded computer decisions against the oracle, per difficulty (#4127)  | `tools/sim/yacht-live-regret.ts`         |
-| `frontend/tooling/yacht/oracleBuild/`  | Offline retrograde solver for `src/game/yacht/oracle/oracleTable.generated.ts` | `tools/generators/build-yacht-oracle.ts` |
-| `frontend/tooling/starswarm/`          | Buddy balance harness, engine variants, presets, asteroid-awareness sim        | `tools/sim/simulate-starswarm.ts`        |
+| Path                                   | What                                                                              | CLI                                         |
+| -------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------- |
+| `frontend/tooling/hearts/`             | Principle checker, duplicate-deal harness, legacy SPRT gate, regret reference     | `tools/sim/simulate-hearts.ts`              |
+| `frontend/tooling/yacht/`              | Paired-dice harness, stats, calibration bands                                     | `tools/sim/simulate-yacht.ts`               |
+| `frontend/tooling/yacht/liveRegret.ts` | Grades recorded computer decisions against the oracle, per difficulty (#4127)     | `tools/sim/yacht-live-regret.ts`            |
+| `frontend/tooling/yacht/oracleBuild/`  | Offline retrograde solver for `src/game/yacht/oracle/oracleTable.generated.ts`    | `tools/generators/build-yacht-oracle.ts`    |
+| `frontend/tooling/yacht/oracleBuild/`  | Expert's win-chance tables, `src/game/yacht/oracle/winTable.generated.ts` (#4126) | `tools/generators/build-yacht-win-table.ts` |
+| `frontend/tooling/starswarm/`          | Buddy balance harness, engine variants, presets, asteroid-awareness sim           | `tools/sim/simulate-starswarm.ts`           |
 
 - **Run a simulator** from the repo root: `npx --prefix frontend tsx tools/sim/simulate-hearts.ts --check-principles --hands 2000` (each script's header lists its flags).
 - **Yacht live regret (#4127).** Grades the computer's recorded decisions (holds, stops, category choices) per difficulty against the exact oracle (λ = 1). Offline, run by hand against the dev database; never schedule it against production.
@@ -533,9 +534,10 @@ small to see balance drift.
 **Layer 2: scheduled calibration gate.** `.github/workflows/yacht-sim-gate.yml`
 runs in the nightly (`nightly.yml`, #4054), on demand (`workflow_dispatch`, with an optional games
 override), and on PRs that touch the AI, engine, oracle or gate. Its
-`bands` job runs the four `GATE_GROUPS` in parallel (Medium-vs-Easy was
-added by #2156); its `regret` job runs
-`ai.calibrate.test.ts` (#2244, below). Run it locally from the repo root:
+`bands` job runs the six `GATE_GROUPS` in parallel (Medium-vs-Easy was
+added by #2156, the two Expert groups by #4126); its `regret` job runs
+`ai.calibrate.test.ts` (#2244, below). PRs and the nightly run the same
+groups at the same sizes; the PR run skips drafts. Run it locally from the repo root:
 
 ```bash
 npx --prefix frontend tsx tools/sim/simulate-yacht.ts --gate                       # everything (~40 min)
@@ -543,7 +545,24 @@ npx --prefix frontend tsx tools/sim/simulate-yacht.ts --gate --group self-play  
 npx --prefix frontend tsx tools/sim/simulate-yacht.ts --gate --group hard-vs-easy --games 400  # quick look
 npx --prefix frontend tsx tools/sim/simulate-yacht.ts --a hard --b medium --blocks 250         # ad-hoc matchup
 npx --prefix frontend tsx tools/sim/simulate-yacht.ts --a hard --b medium --mode independent   # unpaired dice
+npx --prefix frontend tsx tools/sim/simulate-yacht.ts --a expert --b hard-t0 --games 4000 --seed 19  # Expert vs Hard with no slips
+npx --prefix frontend tsx frontend/tooling/yacht/benchTurns.ts 40   # per-turn ms, Hard vs Expert (dev tool, not gated)
 ```
+
+**Expert groups (#4126).** Expert must beat both shipped Hard and Hard with
+its slips removed (`hard-t0`: Expert's own rounds-1–8 play, all game long),
+so the gate shows the win-aware endgame adds something of its own:
+
+| Group               | Games, seed | Band                                       | Measured 2026-12-08                |
+| ------------------- | ----------- | ------------------------------------------ | ---------------------------------- |
+| `expert-vs-hard`    | 2,000, 17   | win rate ≥ 51.5%; order effect within ±5pp | 53.1% [51.1%, 55.2%], order −0.5pp |
+| `expert-vs-hard-t0` | 4,000, 18   | win rate ≥ 50% and **CI low > 50%**        | 52.0% [51.1%, 52.8%], order +0.5pp |
+
+Each group takes about 2 and 4 minutes locally (54 ms a game). A band's
+`ciLowAbove` fails a run whose 95% CI still reaches the bound, so the second
+band needs a real, not lucky, edge. A replication at seed 19 gave 51.1%
+[50.2%, 52.1%]. Expert reads the opponent, so these groups' order effect is no
+longer 0 by construction.
 
 A failing band prints the band, the observed value and its CI, e.g.
 `FAIL hard-vs-easy:win-rate: observed 55.1% [52.9%, 57.3%] (95% CI), band ≥ 57.0% and ≤ 67.0% — …`.
@@ -561,8 +580,8 @@ by construction, so the first-mover rate is the number to read.
 each tier's mean score sits in a ±10-point band around its #2157 target (Easy
 ~160, Medium ~215, Hard ~250), the ladder is strictly ordered on score,
 upper-bonus rate and below-par fills, and win-rate and bonus bands are
-centred on the values measured on 2026-09-24 (in `gate.ts` comments). The
-tiers ignore the opponent, so each player's game depends only on their own
+centred on the values measured on 2026-09-24 (in `gate.ts` comments). Easy to
+Hard ignore the opponent, so each player's game depends only on their own
 streams: the order effect is exactly 0 and the self-play first-mover rate
 exactly 50%. Those bands stay as a guard against an opponent-aware layer
 reintroducing a #2200-class artifact.

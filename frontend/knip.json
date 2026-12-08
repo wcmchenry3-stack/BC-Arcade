@@ -24,7 +24,11 @@
     // build-yacht-oracle.ts imports these through a ../../frontend/... path
     // that knip 6 no longer follows from an out-of-workspace entry.
     "tooling/yacht/oracleBuild/solver.ts",
-    "tooling/yacht/oracleBuild/renderTableModule.ts"
+    "tooling/yacht/oracleBuild/renderTableModule.ts",
+    // Same for build-yacht-win-table.ts (#4126).
+    "tooling/yacht/oracleBuild/renderWinTableModule.ts",
+    // Dev tool run directly with tsx (#4126): per-turn Hard vs Expert timings.
+    "tooling/yacht/benchTurns.ts"
   ],
   "project": [
     "src/**/*.{ts,tsx}!",
@@ -53,7 +57,10 @@
     // Loaded with a lazy `require("./oracleTable.generated")` in oracle.ts and
     // written by tools/generators/build-yacht-oracle.ts; knip does not follow
     // the lazy require.
-    "src/game/yacht/oracle/oracleTable.generated.ts"
+    "src/game/yacht/oracle/oracleTable.generated.ts",
+    // Same for Expert's win-chance tables: lazy `require` in winChance.ts,
+    // written by tools/generators/build-yacht-win-table.ts (#4126).
+    "src/game/yacht/oracle/winTable.generated.ts"
   ],
   "ignoreIssues": {
     // Consumed through the `mockScreenDeps()` global (jest.setup.ts does

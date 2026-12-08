@@ -49,6 +49,7 @@
   "difficulty.easy": "Makkelijk",
   "difficulty.medium": "Gemiddeld",
   "difficulty.hard": "Moeilijk",
+  "difficulty.expert": "Expert",
   "vsMode.title": "Kies modus",
   "vsMode.solo": "Solo",
   "vsMode.vsComputer": "VS Computer",
