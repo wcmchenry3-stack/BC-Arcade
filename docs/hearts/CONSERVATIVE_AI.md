@@ -1,6 +1,6 @@
 # Conservative Hearts CPU: principles and rulebook
 
-- **Status:** Implemented (#3159, epic #3156; active moon guard #4125) in [`frontend/src/game/hearts/conservative/`](../../frontend/src/game/hearts/conservative/): `terms.ts` (§2.1 terms, §3 knowledge), `play.ts` (`choosePlay`: §2.4 Leading / Following / Discarding) and `pass.ts` (`choosePass`: §2.4 Passing). Every CPU seat players see plays it (`ai.ts` routes the `conservative` persona there). Spec: story #3157.
+- **Status:** Implemented (#3159, epic #3156; active moon guard #4125; moon watch #4137) in [`frontend/src/game/hearts/conservative/`](../../frontend/src/game/hearts/conservative/): `terms.ts` (§2.1 terms, §3 knowledge), `play.ts` (`choosePlay`: §2.4 Leading / Following / Discarding) and `pass.ts` (`choosePass`: §2.4 Passing). Every CPU seat players see plays it (`ai.ts` routes the `conservative` persona there). Spec: story #3157.
 - **Builds on it:** the CPU (#3159), the rulebook tests (#3160, `frontend/src/game/hearts/__tests__/conservative.rulebook.test.ts`, which reads §5 at test time), the independent simulator principle checker (#3161) and the whole-game report (#3162, `frontend/tooling/hearts/gameReport.ts`; how to run it and what it means: [docs/TESTING.md](../TESTING.md)).
 - **Game rules:** [games/hearts.md](../games/hearts.md) and the engine, [`frontend/src/game/hearts/engine.ts`](../../frontend/src/game/hearts/engine.ts). This file does not restate them. Every expected card below is legal under `getValidPlays`.
 
@@ -12,7 +12,7 @@ Why this exists: the current CPUs (`ai.ts`, `aiConsiderations.ts`, `aiWeights.ts
 
 ## 1. The plan: nullo
 
-The CPU plays "nullo": it tries to win no tricks, or only tricks that cannot hurt it (Hoyle's). Every decision answers one question: _which card here is least likely to give me points, now or later?_ When the CPU can lose a trick, it loses it with the highest card it can afford to lose. When it cannot lose, or the trick is harmless, it wins with its highest card and so gets rid of a card that would be dangerous later. When it leads or discards, it picks the card most likely to be forced to win later. It treats Q♠ (13 points) with special care. It does one thing besides nullo: when one opponent looks like shooting the moon (they hold every point taken and a few of them, or they have won every trick so far), it makes sure someone else takes a point, itself if need be. It wins the tricks that player could take, never feeds that player a heart or the queen, leads to win, and keeps its high cards for that fight. Each CPU decides this alone, from what it can see, and never counts on another CPU to do it. It never tries to shoot the moon.
+The CPU plays "nullo": it tries to win no tricks, or only tricks that cannot hurt it (Hoyle's). Every decision answers one question: _which card here is least likely to give me points, now or later?_ When the CPU can lose a trick, it loses it with the highest card it can afford to lose. When it cannot lose, or the trick is harmless, it wins with its highest card and so gets rid of a card that would be dangerous later. When it leads or discards, it picks the card most likely to be forced to win later. It treats Q♠ (13 points) with special care. It does one thing besides nullo: when one opponent looks like shooting the moon (they hold every point taken and a few of them, or they have won every trick so far), it makes sure someone else takes a point, itself if need be. It wins the tricks that player could take, never feeds that player a heart or the queen, leads to win, and keeps its high cards for that fight. Before that, from the first point one opponent holds alone, it keeps watch cheaply: it holds on to the one heart that can still beat that player's hearts (its stopper), and changes nothing else. Each CPU decides this alone, from what it can see, and never counts on another CPU to do it. It never tries to shoot the moon.
 
 ---
 
@@ -40,7 +40,9 @@ The definitions below are exact, so two engineers implementing them pick the sam
 | **Players after**                   | The number of players still to play in the current trick after the CPU (0 means the CPU plays last).                                                                                                               |
 | **Winning card W**                  | The highest card of the led suit in the current trick so far. Its player is the current winner.                                                                                                                    |
 | **Moon threat**                     | An opponent X, from the CPU's own view (§3): X alone holds every point taken and ≥ **6** (`MOON_THREAT_POINTS`), or X won every completed trick and ≥ **5** (`BOLD_TRICKS`). The current trick does not count.     |
-| **Guard heart G**                   | The CPU's highest heart. It matters only while there is a moon threat.                                                                                                                                             |
+| **Moon watch**                      | An opponent X, from the CPU's own view (§3): X alone holds every point taken and ≥ **1** (`MOON_WATCH_POINTS`), and there is no moon threat. The first, cheap stage before a threat (#4137).                       |
+| **Guard heart G**                   | The CPU's highest heart. It matters only while there is a moon threat or a moon watch.                                                                                                                             |
+| **Stopper S**                       | G, when it is the only heart the CPU holds that can still beat X's hearts: a heart with below(c) ≥ 1 and above(c) ≤ 3. Otherwise there is no stopper. It matters only during a moon watch.                         |
 | **X can take the trick**            | X is the current winner, or X can overtake.                                                                                                                                                                        |
 | **Pointless card**                  | Any card other than a heart or Q♠.                                                                                                                                                                                 |
 | **X can overtake**                  | X plays after the CPU in the current trick and some out card of the led suit beats W (above(W) ≥ 1). If nothing out beats W, X cannot win this trick whatever it holds.                                            |
@@ -49,17 +51,17 @@ The definitions below are exact, so two engineers implementing them pick the sam
 
 ### 2.2 The principles
 
-| ID              | Principle (one sentence)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Source                                                                                                                                              |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `P1-DUCK`       | If you can lose the trick, play the highest card that still loses; if you can't, play your highest card other than Q♠ (and other than A♠/K♠ while another player could still drop the queen on it, per P5).                                                                                                                                                                                                                                                                                                                      | Nullo (Hoyle's)                                                                                                                                     |
-| `P2-FREE-TRICK` | A trick that cannot hold points is free: on every trick-1 follow, and as last seat on a trick with no points, play your highest led-suit card other than Q♠.                                                                                                                                                                                                                                                                                                                                                                     | Hoyle's: "only harmless tricks"                                                                                                                     |
-| `P3-SHED`       | When you lead, lead your most dangerous non-heart card if you hold one.                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Hoyle's: "High cards that can be forced… should be played early rather than late"; "Q-9-8 should be led each and every time the opportunity offers" |
-| `P4-DANGER`     | Danger comes from middle and high cards with no low cards behind them, judged against the cards still out; aces and kings backed by low cards can wait.                                                                                                                                                                                                                                                                                                                                                                          | Hoyle's: "middle cards without low cards are very dangerous"                                                                                        |
-| `P5-QUEEN`      | Respect the queen: get rid of Q♠ the first time it cannot win (when you are void, or under A♠/K♠ in the trick); never lead Q♠, or A♠/K♠ while Q♠ is live; never play A♠/K♠ into a spade trick that the queen can still drop onto; pass Q♠/A♠/K♠ unless spades are PROTECTED.                                                                                                                                                                                                                                                     | Modern Hearts advice                                                                                                                                |
-| `P6-DISCARD`    | When void, discard in this order: Q♠, then A♠/K♠ while Q♠ is live, then your highest HIGH heart, then your most dangerous card.                                                                                                                                                                                                                                                                                                                                                                                                  | Combines P3–P5                                                                                                                                      |
-| `P7-MOON-GUARD` | While an opponent X is a moon threat, make sure someone else takes a point, yourself included: win every trick X can take with your highest card that beats it (with Q♠ only when nothing else beats it and X cannot overtake the queen), and when you cannot, give X your lowest card; never discard a heart or Q♠ onto a trick X can take while you hold a pointless card; onto a trick X cannot take, discard Q♠ or your highest heart; lead to win (G when hearts can be led, otherwise the card the fewest out cards beat). | Hoyle's: "a high-card entry… to interrupt a 'take-all'"; owner direction 5 Dec 2026 (#4125)                                                         |
-| `P8-PASS`       | Pass the three cards P5 and P6 would most want to get rid of: an early discard, chosen in the same order.                                                                                                                                                                                                                                                                                                                                                                                                                        | Same principles                                                                                                                                     |
-| `P9-EXIT`       | With nothing dangerous to lead, lead the card least likely to win: among cards some out card can beat, the one with the fewest out cards below it, then the lowest rank; if every card would win, the lowest non-heart.                                                                                                                                                                                                                                                                                                          | Nullo; beginner "lead low"                                                                                                                          |
+| ID              | Principle (one sentence)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Source                                                                                                                                              |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `P1-DUCK`       | If you can lose the trick, play the highest card that still loses; if you can't, play your highest card other than Q♠ (and other than A♠/K♠ while another player could still drop the queen on it, per P5).                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Nullo (Hoyle's)                                                                                                                                     |
+| `P2-FREE-TRICK` | A trick that cannot hold points is free: on every trick-1 follow, and as last seat on a trick with no points, play your highest led-suit card other than Q♠.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Hoyle's: "only harmless tricks"                                                                                                                     |
+| `P3-SHED`       | When you lead, lead your most dangerous non-heart card if you hold one.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Hoyle's: "High cards that can be forced… should be played early rather than late"; "Q-9-8 should be led each and every time the opportunity offers" |
+| `P4-DANGER`     | Danger comes from middle and high cards with no low cards behind them, judged against the cards still out; aces and kings backed by low cards can wait.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Hoyle's: "middle cards without low cards are very dangerous"                                                                                        |
+| `P5-QUEEN`      | Respect the queen: get rid of Q♠ the first time it cannot win (when you are void, or under A♠/K♠ in the trick); never lead Q♠, or A♠/K♠ while Q♠ is live; never play A♠/K♠ into a spade trick that the queen can still drop onto; pass Q♠/A♠/K♠ unless spades are PROTECTED.                                                                                                                                                                                                                                                                                                                                                                                                              | Modern Hearts advice                                                                                                                                |
+| `P6-DISCARD`    | When void, discard in this order: Q♠, then A♠/K♠ while Q♠ is live, then your highest HIGH heart, then your most dangerous card.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Combines P3–P5                                                                                                                                      |
+| `P7-MOON-GUARD` | While an opponent X is a moon threat, make sure someone else takes a point, yourself included: win every trick X can take with your highest card that beats it (with Q♠ only when nothing else beats it and X cannot overtake the queen), and when you cannot, give X your lowest card; never discard a heart or Q♠ onto a trick X can take while you hold a pointless card; onto a trick X cannot take, discard Q♠ or your highest heart; lead to win (G when hearts can be led, otherwise the card the fewest out cards beat). While X is only on moon watch, never duck or discard the stopper S onto a trick X can take while another card will do; leads and all else stay as usual. | Hoyle's: "a high-card entry… to interrupt a 'take-all'"; owner direction 5 Dec 2026 (#4125)                                                         |
+| `P8-PASS`       | Pass the three cards P5 and P6 would most want to get rid of: an early discard, chosen in the same order.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Same principles                                                                                                                                     |
+| `P9-EXIT`       | With nothing dangerous to lead, lead the card least likely to win: among cards some out card can beat, the one with the fewest out cards below it, then the lowest rank; if every card would win, the lowest non-heart.                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Nullo; beginner "lead low"                                                                                                                          |
 
 P4 is a definition used by P3, P6 and P8. It never picks a card by itself, so no rulebook position names it.
 
@@ -69,7 +71,7 @@ P4 is a definition used by P3, P6 and P8. It never picks a card by itself, so no
 
 The CPU always plays a legal card first (`getValidPlays`). If only one card is legal, it plays that card. Otherwise principles apply in this order, and the first one that names a card decides:
 
-1. **P7-MOON-GUARD.** A moon costs 26 to each other player, where a trick taken from X, even one holding Q♠, costs at most 13 + a few hearts to one. A moon also ends the game early for everyone else. So while there is a threat, P7 comes first, before P5's queen dump and P1's duck. It never puts Q♠ on a trick X could still take; it may win a trick with Q♠ already in it, or one Q♠ may still be dropped on, and it wins with Q♠ itself when nothing else beats the trick and X cannot overtake the queen.
+1. **P7-MOON-GUARD.** A moon costs 26 to each other player, where a trick taken from X, even one holding Q♠, costs at most 13 + a few hearts to one. A moon also ends the game early for everyone else. So while there is a threat, P7 comes first, before P5's queen dump and P1's duck. It never puts Q♠ on a trick X could still take; it may win a trick with Q♠ already in it, or one Q♠ may still be dropped on, and it wins with Q♠ itself when nothing else beats the trick and X cannot overtake the queen. During a moon watch P7 only removes S from the candidates (filters in follow step 4 and discard step 1c), so the step that names the card is P1 or P6 and gets the credit (Attribution below). It never makes the CPU win a trick.
 2. **P5-QUEEN.** Q♠ costs 13, which is half the hand. Ridding yourself of the queen, and not giving it a target, comes before everything else outside a moon threat. Dropping Q♠ on a trick X cannot take is P7's own first choice when void.
 3. **P2-FREE-TRICK.** It comes before the duck: when nothing can go wrong, shed a high card.
 4. **P1-DUCK** (lose with the highest card that loses, or win with the highest card).
@@ -102,7 +104,7 @@ W is the winning card and "after" is the number of players after the CPU.
    - b. Otherwise play the lowest led-suit card other than Q♠. X may take this trick anyway; the CPU keeps its high cards, and its guard heart, to win a later one, and never puts Q♠ on a trick X could still take.
 2. **P5.** If spades were led, the CPU holds Q♠ and W is K♠ or A♠, play Q♠. It cannot win. (With a threat, step 1 already played whenever X could take the trick, so the queen only drops on someone else.)
 3. **P2.** If this is trick 1, or the CPU plays last and the trick has no points, play its highest led-suit card other than Q♠ (Q♠ only if it is the only one).
-4. **P1.** If the CPU holds led-suit cards lower than W, play the highest of them. It is certain to lose.
+4. **P1.** If the CPU holds led-suit cards lower than W, play the highest of them. It is certain to lose. **P7 (filter):** during a moon watch, while X can take the trick, the stopper S is not among them unless it is the only one; S is kept to beat X's hearts later.
 5. Otherwise every led-suit card the CPU holds beats W, and it wins unless someone after it overtakes.
    - a. Candidates are its led-suit cards other than Q♠. This set is never empty here: Q♠ as its only led-suit card would be the only legal card.
    - b. **P5 (filter).** If spades were led, after ≥ 1 and Q♠ is **out**, remove A♠ and K♠. (Out, not live: the danger is another player dropping the queen on this trick, and nobody can if the CPU holds her.) If that empties the candidates, **P5** names the lower of A♠ and K♠ that the CPU holds.
@@ -115,6 +117,7 @@ Candidates start as the legal cards from the engine. On trick 1 that excludes he
 1. **P7.** If there is a moon threat:
    - a. If X can take the trick, feed it nothing: discard the lowest pointless card (lowest rank, then the suit tie-break), or the lowest heart if the CPU holds no pointless card. Never Q♠: with no pointless card and no heart, Q♠ would be the only legal card.
    - b. If X cannot take the trick, a point here stops the moon: discard Q♠, otherwise the highest heart. With neither, go on to step 2.
+   - c. **P7 (filter).** If there is a moon watch instead and X can take the trick, remove the stopper S from the candidates (another card is always legal here). Nothing else changes: hearts and Q♠ may still be discarded onto X's trick. If X cannot take the trick, nothing is removed: a heart to anyone else ends the watch.
 2. **P5.** Q♠, if it is a candidate.
 3. **P5.** A♠, then K♠, if a candidate and Q♠ is **live**. (Live, not out: a discarded A♠/K♠ can never win, and while the queen is unplayed they are liabilities wherever she is. On trick 1 the CPU may hold Q♠ without being allowed to discard it.)
 4. **P6.** Discard the highest-ranked HIGH heart among the candidates.
@@ -148,9 +151,11 @@ The CPU is meant to play like a careful beginner, not a card counter. It uses on
 
 It deliberately does **not** use: known voids (`knownVoids`), what it passed or received (`passedAwayByPlayer`/`receivedByPlayer`), cumulative scores, who is leading the game, or any guess at opponents' hands. Played-card memory is the one piece of counting it does. P4 needs it ("so long as any lower cards of the suit remain unplayed"), and it is limited to rank counts within a suit.
 
-The default thresholds are `LOW` when below ≤ 3, `GUARDED` when there are ≥ 2 LOW cards and LOW ≥ non-LOW, `HIGH heart` when above ≤ 3, `PROTECTED` with ≥ 3 spades under the queen, `MOON_THREAT_POINTS` = 6 and `BOLD_TRICKS` = 5. These are the only tuning constants.
+The default thresholds are `LOW` when below ≤ 3, `GUARDED` when there are ≥ 2 LOW cards and LOW ≥ non-LOW, `HIGH heart` when above ≤ 3, `PROTECTED` with ≥ 3 spades under the queen, `MOON_THREAT_POINTS` = 6, `BOLD_TRICKS` = 5 and `MOON_WATCH_POINTS` = 1. These are the only tuning constants.
 
 **Tuning the moon threat (#4125).** Measured against the simulator's always-shoot bot (`moonShooterPolicy`) and for normal strength against the legacy table, a Schemer proxy and `random-legal` (4,000 games each, the same deals): a threat from the first point stops the most moons but costs Conservative about 10 points of win share against the legacy table, because a lone point-holder is usually not shooting. From 6 points (and 5 straight tricks) the bot shoots in about 3% of hands, against 20% before, and normal strength stays within noise. The numbers are in the PR for #4125. No stopper is kept in the pass (§2.4 Passing is unchanged): the play alone reaches the moon ceiling (docs/TESTING.md).
+
+**Tuning the moon watch (#4137, owner decision #4138).** The watch was first built with two parts: keep the stopper, and never discard a heart or Q♠ onto X's trick while holding a pointless card. On 4,000 paired games against #4125's CPU, the discard rule cost normal strength at every watch threshold from 1 to 5 points (the Schemer proxy's paired difference was +1.9 ± 0.7 points of its win share at 1 point, still +0.3 ± 0.2 at 5): below 6 points the lone point-holder is nearly always just whoever took the last trick, and keeping Q♠ and high hearts costs the CPU later. Keeping the stopper alone is within noise from the first point (legacy table −0.4 ± 0.5, Schemer proxy +0.2 ± 0.4) and lowers the always-shoot bot's moons from 3.0% to 2.4% of hands. So the watch keeps only the stopper. The numbers are in the PR for #4137.
 
 ---
 
@@ -1165,6 +1170,81 @@ principle: P7-MOON-GUARD
 reason: "Seat 1 holds every point (6) and led the 10 of spades. The jack beats it, so the CPU takes the trick with the jack and keeps the queen: Q♠ is only for a trick nothing else can win."
 ```
 
+### Moon watch
+
+```yaml
+id: R56
+decision: follow
+seat: 2
+trick_number: 3
+hand: [KH, 5H, 3H, 2D, 4D, 7D, 9D, 2S, 4S, 6S, 8S]
+played:
+  - { lead: 0, cards: [2C, AC, 5C, 4C] }
+  - { lead: 1, cards: [KC, 3C, 6C, 2H] }
+trick: [{ seat: 1, card: AH }]
+hearts_broken: true
+queen_played: false
+points: [0, 1, 0, 0]
+expected: [5H]
+principle: P1-DUCK
+reason: "Seat 1 holds the only point taken, so it is on moon watch, and it is winning with the ace of hearts. The king of hearts is the CPU's only heart that can still beat seat 1's hearts, so it ducks with the 5 and keeps the king as its stopper."
+```
+
+```yaml
+id: R57
+decision: discard
+seat: 2
+trick_number: 3
+hand: [AH, 6H, 5H, 3H, 2S, 4S, 6S, 8S, 9S, 10S, JS]
+played:
+  - { lead: 0, cards: [2C, AC, 5C, 4C] }
+  - { lead: 1, cards: [KC, 3C, 6C, 2H] }
+trick: [{ seat: 1, card: 9D }]
+hearts_broken: true
+queen_played: false
+points: [0, 1, 0, 0]
+expected: [JS]
+principle: P6-DISCARD
+reason: "Seat 1 holds the only point taken (moon watch) and is winning the trick. The ace of hearts is the CPU's stopper, so it is kept, not discarded as the highest high heart; the CPU discards its most dangerous other card, the jack of spades."
+```
+
+```yaml
+id: R58
+decision: follow
+seat: 2
+trick_number: 3
+hand: [KD, 4D, 2S, 4S, 6S, 8S, 9S, 10S, AH, 5H, 3H]
+played:
+  - { lead: 0, cards: [2C, AC, 5C, 4C] }
+  - { lead: 1, cards: [KC, 3C, 6C, 2H] }
+trick: [{ seat: 1, card: 9D }]
+hearts_broken: true
+queen_played: false
+points: [0, 1, 0, 0]
+expected: [4D]
+principle: P1-DUCK
+reason: "Seat 1 holds the only point (moon watch) and is winning with the 9 of diamonds, but one point is far below a moon threat, so the CPU does not fight for the trick: it ducks with the 4 and keeps the king."
+```
+
+```yaml
+id: R59
+decision: follow
+seat: 2
+trick_number: 4
+hand: [KH, 8H, 7H, 2D, 7D, 9D, 2S, 4S, 6S, 8S]
+played:
+  - { lead: 0, cards: [2C, AC, 5C, 4C] }
+  - { lead: 1, cards: [KC, 3C, 6C, 2H] }
+  - { lead: 1, cards: [6D, 4D, KD, 3H] }
+trick: [{ seat: 3, card: AH }, { seat: 0, card: 4H }, { seat: 1, card: 6H }]
+hearts_broken: true
+queen_played: false
+points: [0, 1, 0, 1]
+expected: [KH]
+principle: P1-DUCK
+reason: "Seats 1 and 3 each hold a point, so no one can shoot the moon and there is no watch: the CPU ducks as usual with the king of hearts under the ace."
+```
+
 ### Passing
 
 ```yaml
@@ -1243,7 +1323,7 @@ This CPU deliberately does **not**:
 
 - **Shoot the moon,** or keep cards for a moon attempt. It never aims to take all the points.
 - **Count cards beyond §3.** It does not infer voids, remember its pass, track who holds Q♠, or read opponents' discards for meaning.
-- **Break a principle on purpose.** It never plays a "clever" card that a principle forbids (for example leading Q♠ to flush it, or keeping a high card to block a moon before a threat exists, or keeping an A♥/K♥ stopper in the pass).
+- **Break a principle on purpose.** It never plays a "clever" card that a principle forbids (for example leading Q♠ to flush it, or keeping a high card to block a moon before a moon watch exists, or keeping an A♥/K♥ stopper in the pass).
 - **Play to the match score.** It does not try harder or differently near 100, or target the leader. Points are points.
 - **Feed or spare a particular player.** It never picks a card by who is winning the trick. The one exception is the moon guard, which checks whether the threatening player can take the trick.
 - **Coordinate with the other CPUs.** Each CPU judges a moon threat and answers it alone, from its own view. It never assumes another CPU will stop the moon.

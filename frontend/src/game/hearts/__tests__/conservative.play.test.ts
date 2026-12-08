@@ -887,7 +887,112 @@ const MOON: Case[] = [
   },
 ];
 
-const ALL = [...LEAD, ...FOLLOW, ...DISCARD, ...MOON];
+// ── Moon watch (#4137) ───────────────────────────────────────────────────────
+const WATCH_PLAYED = [
+  { lead: 0, cards: "2C AC 5C 4C" },
+  { lead: 1, cards: "KC 3C 6C 2H" },
+];
+/** Seat 1 holds the only point and leads A♥; K♥ is the CPU's only heart that can beat seat 1's. */
+const R56_POS: Position = {
+  seat: 2,
+  trickNumber: 3,
+  hand: "KH 5H 3H 2D 4D 7D 9D 2S 4S 6S 8S",
+  played: WATCH_PLAYED,
+  trick: [[1, "AH"]],
+  heartsBroken: true,
+  points: [0, 1, 0, 0],
+};
+/** Seat 1 holds the only point and is winning with 9♦; the CPU is void in diamonds, A♥ its stopper. */
+const R57_POS: Position = {
+  seat: 2,
+  trickNumber: 3,
+  hand: "AH 6H 5H 3H 2S 4S 6S 8S 9S 10S JS",
+  played: WATCH_PLAYED,
+  trick: [[1, "9D"]],
+  heartsBroken: true,
+  points: [0, 1, 0, 0],
+};
+
+const WATCH: Case[] = [
+  {
+    id: "duck: keeps the stopper K♥ and ducks with 5♥ under X's A♥ from 1 point (R56)",
+    pos: R56_POS,
+    expected: "5H",
+    principle: "P1-DUCK",
+  },
+  {
+    id: "discard: keeps the stopper A♥ on X's trick, discards J♠ instead (R57)",
+    pos: R57_POS,
+    expected: "JS",
+    principle: "P6-DISCARD",
+  },
+  {
+    id: "no forced take below the fight threshold: ducks with 4♦, keeps K♦ (R58)",
+    pos: {
+      seat: 2,
+      trickNumber: 3,
+      hand: "KD 4D 2S 4S 6S 8S 9S 10S AH 5H 3H",
+      played: WATCH_PLAYED,
+      trick: [[1, "9D"]],
+      heartsBroken: true,
+      points: [0, 1, 0, 0],
+    },
+    expected: "4D",
+    principle: "P1-DUCK",
+  },
+  {
+    id: "two point-holders: no watch, ducks with K♥ (R59)",
+    pos: {
+      seat: 2,
+      trickNumber: 4,
+      hand: "KH 8H 7H 2D 7D 9D 2S 4S 6S 8S",
+      played: [...WATCH_PLAYED, { lead: 1, cards: "6D 4D KD 3H" }],
+      trick: [
+        [3, "AH"],
+        [0, "4H"],
+        [1, "6H"],
+      ],
+      heartsBroken: true,
+      points: [0, 1, 0, 1],
+    },
+    expected: "KH",
+    principle: "P1-DUCK",
+  },
+  {
+    id: "two point-holders: no watch, the stopper A♥ is discarded as usual",
+    pos: { ...R57_POS, points: [1, 1, 0, 0] },
+    expected: "AH",
+    principle: "P6-DISCARD",
+  },
+  {
+    id: "X cannot take the trick: A♥ goes as usual (a point to anyone else ends the watch)",
+    pos: {
+      ...R57_POS,
+      seat: 0,
+      trick: [
+        [1, "9D"],
+        [2, "KD"],
+        [3, "3D"],
+      ],
+    },
+    expected: "AH",
+    principle: "P6-DISCARD",
+  },
+  {
+    id: "another heart can also beat X's hearts: K♥ is no stopper, so it ducks with K♥",
+    pos: { ...R56_POS, hand: "KH QH 3H 2D 4D 7D 9D 2S 4S 6S 8S" },
+    expected: "KH",
+    principle: "P1-DUCK",
+  },
+  {
+    id: "the fight threshold is unchanged: at 6 points P7 plays its lowest heart under A♥",
+    pos: { ...R56_POS, points: [0, 6, 0, 0] },
+    expected: "3H",
+    principle: "P7-MOON-GUARD",
+  },
+];
+
+const ALL = [...LEAD, ...FOLLOW, ...DISCARD, ...MOON, ...WATCH];
 
 let rng: jest.Mock;
 beforeEach(() => {
@@ -904,6 +1009,7 @@ describe.each([
   ["Following", FOLLOW],
   ["Discarding", DISCARD],
   ["Moon threat", MOON],
+  ["Moon watch", WATCH],
 ])("conservative CPU — %s (§2.4)", (_label, cases) => {
   it.each(cases.map((c) => [c.id, c] as const))("%s", (_id, c) => {
     const state = positionState(c.pos);
@@ -1053,6 +1159,40 @@ describe("conservative CPU — moon threat judged from its own view (#4125)", ()
       const d = choosePlay(positionState(pos), seat);
       expect(name(d.card)).toBe("KS");
       expect(d.principle).toBe("P7-MOON-GUARD");
+    }
+  });
+
+  it.each([
+    ["R56", R56_POS, "5H", "P1-DUCK"],
+    ["R57", R57_POS, "JS", "P6-DISCARD"],
+  ] as const)(
+    "moon watch %s: the same card whatever the other seats hold (#4137)",
+    (_id, pos, expected, principle) => {
+      for (const [, order] of deals) {
+        const d = choosePlay(withOthers(pos, order), pos.seat);
+        expect(name(d.card)).toBe(expected);
+        expect(d.principle).toBe(principle);
+      }
+    }
+  );
+
+  it("never watches itself: holding the only point, it discards A♥ as usual (#4137)", () => {
+    const d = choosePlay(positionState({ ...R57_POS, points: [0, 0, 1, 0] }), R57_POS.seat);
+    expect(name(d.card)).toBe("AH");
+    expect(d.principle).toBe("P6-DISCARD");
+  });
+
+  it("each CPU seat keeps its own stopper on the same watch (#4137)", () => {
+    // Seat 1 on watch leads A♥; seats 2, 3 and 0 in turn each hold K♥ as their
+    // only stopper, and each ducks with 5♥ on its own.
+    for (const seat of [2, 3, 0]) {
+      const trick: [number, string][] = [[1, "AH"]];
+      if (seat !== 2) trick.push([2, "2D"]);
+      if (seat === 0) trick.push([3, "3D"]);
+      const pos: Position = { ...R56_POS, seat, hand: "KH 5H 3H 4D 7D 9D 2S 4S 6S 8S JS", trick };
+      const d = choosePlay(positionState(pos), seat);
+      expect(name(d.card)).toBe("5H");
+      expect(d.principle).toBe("P1-DUCK");
     }
   });
 });

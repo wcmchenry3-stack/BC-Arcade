@@ -1,11 +1,12 @@
 /**
- * The conservative CPU's play procedures (#3159, #4125): docs/hearts/CONSERVATIVE_AI.md
+ * The conservative CPU's play procedures (#3159, #4125, #4137): docs/hearts/CONSERVATIVE_AI.md
  * §2.4 Leading / Following / Discarding, one function per procedure and one
  * block per numbered step. Legality comes only from the engine's
  * `getValidPlays`; every step chooses among those cards. No RNG.
  *
  * Attribution (§2.3): a decision is credited to the step that names the card.
- * Filter steps (lead 2, follow 5b) only remove candidates and get no credit.
+ * Filter steps (lead 2, follow 4's stopper, follow 5b, discard 1c) only
+ * remove candidates and get no credit.
  * A single legal card has no principle.
  */
 
@@ -27,11 +28,13 @@ import {
   label,
   lowest,
   moonThreat,
+  moonWatch,
   mostDangerous,
   playersAfter,
   queenLive,
   queenOut,
   rankValue,
+  stopper,
   suitOrder,
   trickPoints,
   viewOf,
@@ -55,6 +58,13 @@ const pick = (card: Card, principle: PrincipleId, reason: string): PlayDecision 
 });
 
 const isPointless = (c: Card): boolean => c.suit !== "hearts" && !isQueenOfSpades(c);
+const same = (a: Card, b: Card): boolean => a.suit === b.suit && a.rank === b.rank;
+
+/** The stopper S to keep (§2.1): on moon watch, while X can take this trick. */
+function watchStopper(v: View): Card | undefined {
+  const x = moonWatch(v);
+  return x !== null && xCanTake(v, x) ? stopper(v) : undefined;
+}
 
 /** The conservative CPU's card for `seat` (§2.3, §2.4). */
 export function choosePlay(state: HeartsState, seat: number): PlayDecision {
@@ -187,10 +197,23 @@ function freeTrick({ v, suit, after }: Follow): PlayDecision | undefined {
   return pick(card, "P2-FREE-TRICK", "the trick cannot hold points, so it sheds its highest.");
 }
 
-/** Step 4, P1: duck with the highest card that still loses. */
-function duck({ suit, w }: Follow): PlayDecision | undefined {
+/**
+ * Step 4, P1: duck with the highest card that still loses. P7 (filter): on
+ * moon watch, while X can take the trick, not the stopper S if another card
+ * loses; S is kept to beat X's hearts later.
+ */
+function duck({ v, suit, w }: Follow): PlayDecision | undefined {
   const losers = suit.filter((c) => rankValue(c) < rankValue(w.card));
   if (losers.length === 0) return undefined;
+  const s = watchStopper(v);
+  const kept = s ? losers.filter((c) => !same(c, s)) : losers;
+  if (s && kept.length > 0 && same(highest(losers)!, s)) {
+    return pick(
+      highest(kept)!,
+      "P1-DUCK",
+      "the highest card that still loses, keeping its stopper heart for the moon watch."
+    );
+  }
   return pick(highest(losers)!, "P1-DUCK", "the highest card that still loses the trick.");
 }
 
@@ -233,23 +256,28 @@ function discard(v: View, legal: readonly Card[]): PlayDecision {
     }
   }
 
+  // 1c. P7 (filter): on moon watch, while X can take the trick, remove the
+  //     stopper S (another card is always legal here).
+  const s = watchStopper(v);
+  const candidates = s ? legal.filter((c) => !same(c, s)) : legal;
+
   // 2. P5: the queen, the first time it cannot win.
-  const queen = legal.find(isQueenOfSpades);
+  const queen = candidates.find(isQueenOfSpades);
   if (queen) return pick(queen, "P5-QUEEN", "void in the led suit, it sheds the queen.");
 
   // 3. P5: A♠, then K♠, while Q♠ is live.
   if (queenLive(v)) {
     for (const rank of [1, 13] as const) {
-      const card = legal.find((c) => c.suit === "spades" && c.rank === rank);
+      const card = candidates.find((c) => c.suit === "spades" && c.rank === rank);
       if (card) return pick(card, "P5-QUEEN", "a spade honour attracts the unplayed queen.");
     }
   }
 
   // 4. P6: the highest HIGH heart.
-  const highHeart = highest(legal.filter((c) => isHighHeart(v, c)));
+  const highHeart = highest(candidates.filter((c) => isHighHeart(v, c)));
   if (highHeart) return pick(highHeart, "P6-DISCARD", "its highest high heart goes next.");
 
   // 5. P6 (via P4): the most dangerous card.
-  const card = mostDangerous(v, legal)!;
+  const card = mostDangerous(v, candidates)!;
   return pick(card, "P6-DISCARD", "the card most likely to be forced to win later.");
 }
