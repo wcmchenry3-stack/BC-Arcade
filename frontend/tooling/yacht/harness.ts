@@ -77,6 +77,7 @@ export function hardNoSlipsPolicy(): SimPolicy {
 /** A gate or CLI player: a difficulty, or `hard-t0` (Hard with no slips). */
 export type SimPlayer = AiDifficulty | "hard-t0";
 
+/** @public Used by tools/sim/simulate-yacht.ts (outside knip's workspace). */
 export function playerPolicy(player: SimPlayer): SimPolicy {
   return player === "hard-t0" ? hardNoSlipsPolicy() : difficultyPolicy(player);
 }

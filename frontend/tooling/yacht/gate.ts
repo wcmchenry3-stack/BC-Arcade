@@ -284,7 +284,9 @@ export const GATE_BANDS: readonly Band[] = [
 
   // Expert (#4126). It reads the opponent's scorecard, so the order effect
   // is no longer 0 by construction; the ±5pp guard still applies. Measured
-  // (2026-12-08, the bands' seeds): see docs/games/yacht.md.
+  // (2026-12-08, the bands' seeds): vs Hard 53.1% [51.1%, 55.2%], order
+  // effect -0.5pp [-1.5, 0.5]; vs hard-t0 52.0% [51.1%, 52.8%], order effect
+  // +0.5pp [-0.3, 1.3]. A replication at seed 19 gave 51.1% [50.2%, 52.1%].
   {
     id: "expert-vs-hard:win-rate",
     description: "Expert beats shipped Hard by at least 1.5pp (#4126 AC); ties count half",

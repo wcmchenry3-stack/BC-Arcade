@@ -24,7 +24,11 @@
     // build-yacht-oracle.ts imports these through a ../../frontend/... path
     // that knip 6 no longer follows from an out-of-workspace entry.
     "tooling/yacht/oracleBuild/solver.ts",
-    "tooling/yacht/oracleBuild/renderTableModule.ts"
+    "tooling/yacht/oracleBuild/renderTableModule.ts",
+    // Same for build-yacht-win-table.ts (#4126).
+    "tooling/yacht/oracleBuild/renderWinTableModule.ts",
+    // Dev tool run directly with tsx (#4126): per-turn Hard vs Expert timings.
+    "tooling/yacht/benchTurns.ts"
   ],
   "project": [
     "src/**/*.{ts,tsx}!",
