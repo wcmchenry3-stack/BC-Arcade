@@ -53,3 +53,20 @@ def test_valid_metadata(metadata: dict[str, Any], mode: str | None, difficulty: 
 def test_invalid_metadata(metadata: dict[str, Any], message: str) -> None:
     with pytest.raises(ValidationError, match=message):
         YachtMetadata.model_validate(metadata)
+
+
+def test_expert_difficulty_is_accepted() -> None:
+    """#4126: the Expert computer is a vs difficulty like the others."""
+    m = YachtMetadata.model_validate({"mode": "vs", "difficulty": "expert"})
+    assert (m.mode, m.difficulty) == ("vs", "expert")
+
+
+@pytest.mark.parametrize("difficulty", ["Expert", "expert ", "master", "insane"])
+def test_unknown_difficulties_are_still_rejected(difficulty: str) -> None:
+    with pytest.raises(ValidationError, match="difficulty"):
+        YachtMetadata.model_validate({"mode": "vs", "difficulty": difficulty})
+
+
+def test_a_solo_game_still_has_no_expert_difficulty() -> None:
+    with pytest.raises(ValidationError, match="a solo game has no difficulty"):
+        YachtMetadata.model_validate({"mode": "solo", "difficulty": "expert"})
