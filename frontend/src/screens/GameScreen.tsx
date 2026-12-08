@@ -221,6 +221,8 @@ export default function GameScreen({ navigation, route }: Props) {
     onAppBackground: onCpuAppBackground,
   } = useYachtCpuOpponent({
     difficulty: aiDifficulty,
+    // Expert plays its late turns to beat your scorecard (#4126).
+    opponentState: gameState,
     // With the recorder off nothing is built for the replay (no turn, no EVs):
     // `recording` is the recorder's own per-session decision.
     onTurn: onCpuTurn,

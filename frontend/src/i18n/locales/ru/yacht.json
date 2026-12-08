@@ -51,6 +51,7 @@
   "difficulty.easy": "Лёгкий",
   "difficulty.medium": "Средний",
   "difficulty.hard": "Сложный",
+  "difficulty.expert": "Эксперт",
   "vsMode.title": "Выбор режима",
   "vsMode.solo": "Соло",
   "vsMode.vsComputer": "Против ИИ",

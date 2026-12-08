@@ -36,6 +36,7 @@ import {
 import { holdStrategy, scoreEvs, scoreStrategy } from "./ai";
 import { createTurnLog, reportRecordingError, type TurnData } from "./replay";
 import { preloadOracleTable } from "./oracle/oracle";
+import { preloadWinTables } from "./winChance";
 import { finishTurnFallback } from "./vsTurn";
 import type { AiDifficulty, GameState } from "./types";
 import {
@@ -56,6 +57,15 @@ function freeIndices(held: readonly boolean[]): number[] {
   }, []);
 }
 
+// The computer's decisions. Your scorecard goes along when there is one
+// (only Expert reads it, #4126).
+function decideHold(s: GameState, diff: AiDifficulty, you: GameState | null): boolean[] {
+  return you ? holdStrategy(s, diff, you) : holdStrategy(s, diff);
+}
+function decideCategory(s: GameState, diff: AiDifficulty, you: GameState | null): Category {
+  return you ? scoreStrategy(s, diff, you) : scoreStrategy(s, diff);
+}
+
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -63,6 +73,11 @@ function delay(ms: number): Promise<void> {
 export interface YachtCpuOpponentOptions {
   /** The computer's difficulty; null in a solo game (no opponent). */
   difficulty: AiDifficulty | null;
+  /**
+   * Your scorecard, read when the computer decides. Expert plays its late
+   * turns to beat it (#4126); the other difficulties ignore it.
+   */
+  opponentState?: GameState | null;
   /** The computer's scorecard of a restored game. */
   initialState?: GameState | null;
   /** True when a restored game was killed mid-way through the computer's turn. */
@@ -117,6 +132,7 @@ export interface YachtCpuOpponent {
 
 export function useYachtCpuOpponent({
   difficulty,
+  opponentState = null,
   initialState = null,
   resumeTurn = false,
   resumeInstantly = false,
@@ -143,7 +159,15 @@ export function useYachtCpuOpponent({
     // Decode the AI's optimal-play table before its first turn (#2246). If
     // this fails, the AI decodes it on demand instead, so just record it.
     if (difficulty) preloadOracleTable().catch((e) => Sentry.captureException(e));
+    // Expert's win-chance tables (#4126); on failure they decode on demand.
+    if (difficulty === "expert") preloadWinTables().catch((e) => Sentry.captureException(e));
   }, [difficulty]);
+
+  // Your scorecard as of the computer's decision (Expert reads it).
+  const opponentRef = useRef(opponentState);
+  useEffect(() => {
+    opponentRef.current = opponentState;
+  }, [opponentState]);
 
   const stateRef = useRef(state);
   useEffect(() => {
@@ -278,12 +302,12 @@ export function useYachtCpuOpponent({
         if (logging) log.roll(s);
       }
       while (s.rolls_used < 3) {
-        const holds = holdStrategy(s, diff);
+        const holds = decideHold(s, diff, opponentRef.current);
         if (holds.every((h) => h)) break;
         s = engineRoll(s, holds);
         if (logging) log.roll(s);
       }
-      const cat = scoreStrategy(s, diff);
+      const cat = decideCategory(s, diff, opponentRef.current);
       const scoredFrom = s;
       s = engineScore(s, cat);
       if (logging) recordTurn(scoredFrom, s, cat);
@@ -307,7 +331,7 @@ export function useYachtCpuOpponent({
 
       // Up to two re-rolls using hold strategy
       while (s.rolls_used < 3) {
-        const holds = holdStrategy(s, diff);
+        const holds = decideHold(s, diff, opponentRef.current);
         if (holds.every((h) => h)) break; // all dice held — go straight to scoring
         // Show hold decision on current values so the player sees the AI's choice
         setState({ ...s, held: holds });
@@ -319,7 +343,7 @@ export function useYachtCpuOpponent({
       // Beat before the AI locks in its category
       await delay(CPU_SCORE_BEAT_MS / speed());
       if (cancelled()) return;
-      const cat = scoreStrategy(s, diff);
+      const cat = decideCategory(s, diff, opponentRef.current);
       const scoredFrom = s;
       s = engineScore(s, cat);
       if (logging) recordTurn(scoredFrom, s, cat);

@@ -49,6 +49,7 @@
   "difficulty.easy": "쉬움",
   "difficulty.medium": "보통",
   "difficulty.hard": "어려움",
+  "difficulty.expert": "전문가",
   "vsMode.title": "모드 선택",
   "vsMode.solo": "솔로",
   "vsMode.vsComputer": "컴퓨터 대전",

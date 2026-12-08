@@ -50,6 +50,7 @@
   "difficulty.easy": "Facile",
   "difficulty.medium": "Moyen",
   "difficulty.hard": "Difficile",
+  "difficulty.expert": "Expert",
   "vsMode.title": "Choisir le mode",
   "vsMode.solo": "Solo",
   "vsMode.vsComputer": "VS Ordinateur",

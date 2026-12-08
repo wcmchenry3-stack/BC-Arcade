@@ -449,6 +449,15 @@
     "doNotTranslate": [],
     "notes": null
   },
+  "difficulty.expert": {
+    "component": "AiDifficultySelector",
+    "description": "Expert difficulty option label: the strongest computer, which plays to win.",
+    "tone": "functional, concise",
+    "characterLimit": 10,
+    "placeholders": [],
+    "doNotTranslate": [],
+    "notes": null
+  },
   "vsMode.title": {
     "component": "GameScreen",
     "description": "Title of the pre-game mode selector modal.",
