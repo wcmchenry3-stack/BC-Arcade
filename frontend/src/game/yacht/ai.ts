@@ -145,9 +145,10 @@ export function scoreCategories(state: GameState, foresight: number): ScoredCate
 
 /**
  * Expert values a move by its chance of winning plus a hair of its expected
- * points, which only decides between moves whose win chances tie (a game
- * already won or lost is still played for points). At 1e-6 per point, an
- * option's points move it by less than 0.001 of win chance.
+ * points, so a game already won or lost is still played for points. At 1e-6
+ * per point, even a 100-point difference is worth only 1e-4 of win chance,
+ * below the exact tables' quantisation: in practice it only separates moves
+ * whose win chances tie.
  */
 const EXPERT_POINTS_WEIGHT = 1e-6;
 

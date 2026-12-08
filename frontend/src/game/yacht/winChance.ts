@@ -11,8 +11,9 @@
  * with a tie counting half. X and Y come from the win-chance tables
  * (`oracle/winTable.generated.ts`): the exact distribution with one or two
  * boxes open, otherwise a normal curve with the oracle's mean and the
- * table's standard deviation. Checked against Monte-Carlo rollouts in the
- * #4126 spike (docs/games/yacht.md).
+ * table's standard deviation. The exact case matches Monte-Carlo rollouts
+ * within noise; the normal case can be off by 4–10 percentage points in
+ * rounds 9–10, because the real distributions are lumpy (docs/games/yacht.md).
  *
  * The tables are `require()`d lazily, like the EV table (`oracle/oracle.ts`):
  * nothing is decoded until an Expert game needs them.
@@ -31,13 +32,21 @@ import {
 } from "./oracle/winTableCodec";
 
 let tables: WinTables | null = null;
+/** Set once a decode has failed: Expert then plays as Hard at T = 0 instead of retrying every turn. */
+let decodeFailed = false;
 
 /** The decoded win-chance tables, decoding them on first call. */
 export function getWinTables(): WinTables {
   if (!tables) {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy require: defer decode until an Expert game needs it (see oracle.ts)
-    const mod = require("./oracle/winTable.generated") as WinTableModule;
-    tables = decodeWinTables(mod);
+    if (decodeFailed) throw new Error("win-chance tables failed to decode");
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy require: defer decode until an Expert game needs it (see oracle.ts)
+      const mod = require("./oracle/winTable.generated") as WinTableModule;
+      tables = decodeWinTables(mod);
+    } catch (e) {
+      decodeFailed = true;
+      throw e;
+    }
   }
   return tables;
 }
@@ -96,6 +105,7 @@ function normalAbove(mean: number, sd: number): number {
  * and both scorecards are inside the tables' range.
  */
 export function winChanceCovers(me: GameState, opponent: GameState): boolean {
+  if (decodeFailed) return false;
   if (opponent.game_over) return openBoxes(keyFromGameState(me.scores)) <= WIN_SD_MAX_OPEN;
   return (
     openBoxes(keyFromGameState(me.scores)) <= WIN_SD_MAX_OPEN &&

@@ -233,6 +233,12 @@ The spread of X and Y comes from offline tables (`oracle/winTable.generated.ts`,
 - **2 or fewer open boxes:** the exact distribution of the points still to come, in 1/1023 steps, each distinct shape stored once.
 - **3 to 5 open boxes:** its standard deviation (quarter points); the win chance uses a normal with the EV table's mean.
 
+The normal curve is the weak part. The table's means and standard deviations match Monte Carlo rollouts closely, but the real distributions are lumpy (the 50-point Yacht, the +100 Joker bonus and the +35 upper bonus). In review, spot checks in rounds 9–10 found win chances off by 4–10 percentage points (for example 0.59 estimated vs 0.70 by rollout). With 2 or fewer boxes open, the exact distributions match rollouts within noise. Some of the error cancels when two options are compared, and the gate still passes, but rounds 9–10 are where Expert is least accurate.
+
+If the tables fail to decode, Expert stops trying and plays the rest of the game as Hard with no slips.
+
+Replay turns from an Expert game still record `ev` from the EV table, so Expert's win-aware choices can look like expected-score mistakes in replays and EV-regret views (`liveRegret.ts` does not grade Expert games).
+
 The tables are about 170 KB of the bundle (see [PERFORMANCE.md](../PERFORMANCE.md)) and are decoded once, in about 55 ms on a laptop, when an Expert game starts (`preloadWinTables`). An Expert turn costs about the same as a Hard one (`frontend/tooling/yacht/benchTurns.ts`: mean 1.7 ms vs 1.6 ms per turn, worst 7 ms, on a laptop).
 
 Strength, gated in CI ([TESTING.md](../TESTING.md#yacht-ai-simulation--two-layer-model-2245)): Expert beats shipped Hard in 53.1% [51.1%, 55.2%] of games (2,000 paired games) and Hard with no slips in 52.0% [51.1%, 52.8%] (4,000 games). Its mean score is about 1 point lower than Hard's: it gives up points to win.
