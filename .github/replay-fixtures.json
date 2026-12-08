@@ -154,8 +154,8 @@
   "accepted_changes": [
     {
       "path": "backend/tests/fixtures/hearts_replay_v1.json",
-      "sha256": "ea3e212d2d14083e20ee96cc7d93f874fd5426894fe60ffc58fa49b71efa4f7c",
-      "reason": "Conservative CPU moon defense (#4125) changes which cards the AI chooses, so the seeded sample games differ. Hearts replay rebuilds a game from the recorded cards and never re-runs the AI (replay.ts does not call the CPU), so stored games replay unchanged; engine rules untouched."
+      "sha256": "4513f93ee330a743fdd88d46eda4bbe68390a88dfb87b06a32881f3caeb400a5",
+      "reason": "Conservative CPU moon watch stopper (#4137, after #4125's moon defense) changes which cards the AI chooses, so the seeded sample games differ. Hearts replay rebuilds a game from the recorded cards and never re-runs the AI (replay.ts does not call the CPU), so stored games replay unchanged; engine rules untouched."
     },
     {
       "path": "frontend/src/game/hearts/__tests__/replay.fixture.test.ts",
