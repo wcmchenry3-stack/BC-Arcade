@@ -46,7 +46,6 @@ import {
   isSpadeHonour,
   holdsQueen,
   moonThreat,
-  trickHearts,
   viewOf,
   winning,
   xCanTake,
@@ -60,6 +59,8 @@ type View = ReturnType<typeof viewOf>;
  * points plus this trick's hearts make 13. P7 keeps Q♠ off every trick X can
  * take, so no play step needs this case on its own; the report counts it.
  */
+const trickHearts = (v: View): number => v.trick.filter((t) => t.card.suit === "hearts").length;
+
 function moonComplete(v: View): number | null {
   const x = moonThreat(v);
   if (x === null || !holdsQueen(v)) return null;

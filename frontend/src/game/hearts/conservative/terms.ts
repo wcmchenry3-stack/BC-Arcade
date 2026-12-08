@@ -26,8 +26,6 @@ export const PROTECTED_MIN_SPADES = 3;
 export const MOON_THREAT_POINTS = 6;
 /** Tricks, every one so far, that make their winner a moon threat before any points (§2.1). */
 export const BOLD_TRICKS = 5;
-/** Points that put the only player holding points on moon watch, below a threat (§2.1 Moon watch). */
-export const MOON_WATCH_POINTS = 1;
 
 /** What the CPU knows (§3). `played` is empty when passing, so every card not in hand is out. */
 export interface View {
@@ -163,8 +161,6 @@ export function trickPoints(v: View): number {
     0
   );
 }
-export const trickHearts = (v: View): number =>
-  v.trick.filter((t) => t.card.suit === "hearts").length;
 
 /** Players still to play after the CPU (0 = it plays last). */
 export const playersAfter = (v: View): number => 3 - v.trick.length;
@@ -199,31 +195,6 @@ export function moonThreat(v: View): number | null {
 /** Guard heart G: the CPU's highest heart. */
 export const guardHeart = (v: View): Card | undefined =>
   highest(v.hand.filter((c) => c.suit === "hearts"));
-
-/**
- * The opponent X on moon watch, or null (#4137). Each CPU judges it alone from
- * its own §3 view: X holds every point taken this hand and at least
- * `MOON_WATCH_POINTS`, and there is no moon threat yet. The watch only changes
- * which card is discarded or kept, never whether to win a trick.
- */
-export function moonWatch(v: View): number | null {
-  if (moonThreat(v) !== null) return null;
-  const takers = v.handScores.flatMap((p, seat) => (p > 0 ? [seat] : []));
-  if (takers.length !== 1) return null;
-  const x = takers[0]!;
-  return x !== v.seat && v.handScores[x]! >= MOON_WATCH_POINTS ? x : null;
-}
-
-/** A heart that can still beat X's hearts: an out heart ranks below it, and at most 3 above it. */
-const beatsOutHearts = (v: View, c: Card): boolean =>
-  c.suit === "hearts" && below(v, c) >= 1 && above(v, c) <= HIGH_HEART_MAX_ABOVE;
-
-/** Stopper S (#4137): G, when it is the only heart in hand that can still beat X's hearts. */
-export function stopper(v: View): Card | undefined {
-  const g = guardHeart(v);
-  if (!g || !beatsOutHearts(v, g)) return undefined;
-  return v.hand.some((c) => !SAME(c, g) && beatsOutHearts(v, c)) ? undefined : g;
-}
 
 /** X can overtake: X plays after the CPU in this trick and some out card of the led suit beats W. */
 export function canOvertake(v: View, x: number): boolean {
