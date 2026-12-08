@@ -22,7 +22,10 @@ export type PrincipleId =
 export const LOW_MAX_BELOW = 3;
 export const HIGH_HEART_MAX_ABOVE = 3;
 export const PROTECTED_MIN_SPADES = 3;
-export const MOON_THRESHOLD = 10;
+/** Points that make the only player holding points a moon threat (§2.1 Moon threat). */
+export const MOON_THREAT_POINTS = 6;
+/** Tricks, every one so far, that make their winner a moon threat before any points (§2.1). */
+export const BOLD_TRICKS = 5;
 
 /** What the CPU knows (§3). `played` is empty when passing, so every card not in hand is out. */
 export interface View {
@@ -34,6 +37,8 @@ export interface View {
   /** Completed tricks this hand plus the current trick. */
   readonly played: readonly Card[];
   readonly handScores: readonly number[];
+  /** Completed tricks won this hand, per seat (public: who took each trick). */
+  readonly tricksWon: readonly number[];
 }
 
 /** Builds the §3 view from engine state: hand, trick number, current trick, played cards, hand scores. */
@@ -45,12 +50,21 @@ export function viewOf(state: HeartsState, seat: number): View {
     trick: state.currentTrick,
     played: [...state.wonCards.flat(), ...state.currentTrick.map((t) => t.card)],
     handScores: state.handScores,
+    tricksWon: state.wonCards.map((w) => w.length / 4),
   };
 }
 
 /** The view used for passing: the original 13 against an unplayed deck. */
 export function passView(hand: readonly Card[]): View {
-  return { seat: 0, hand, trickNumber: 0, trick: [], played: [], handScores: [0, 0, 0, 0] };
+  return {
+    seat: 0,
+    hand,
+    trickNumber: 0,
+    trick: [],
+    played: [],
+    handScores: [0, 0, 0, 0],
+    tricksWon: [0, 0, 0, 0],
+  };
 }
 
 // ── Cards ──────────────────────────────────────────────────────────────────
@@ -161,21 +175,34 @@ export function winning(v: View): { card: Card; seat: number } {
   return { card: top.card, seat: top.playerIndex };
 }
 
-// ── The moon (§2.1 Moon threat / G / Moon complete / X can overtake) ─────────
+// ── The moon (§2.1 Moon threat / G / X can take the trick / Moon complete) ──
 
-/** The opponent X behind a moon threat, or null. Only completed tricks count. */
+/**
+ * The opponent X behind a moon threat, or null. Each CPU judges it alone from
+ * its own §3 view: X holds every point taken this hand and at least
+ * `MOON_THREAT_POINTS`, or X has won every completed trick and at least
+ * `BOLD_TRICKS` of them. Only completed tricks count.
+ */
 export function moonThreat(v: View): number | null {
   const takers = v.handScores.flatMap((p, seat) => (p > 0 ? [seat] : []));
-  if (takers.length !== 1) return null;
-  const x = takers[0]!;
-  return x !== v.seat && v.handScores[x]! >= MOON_THRESHOLD ? x : null;
+  if (takers.length > 1) return null;
+  const x = takers[0];
+  if (x !== undefined && x !== v.seat && v.handScores[x]! >= MOON_THREAT_POINTS) return x;
+  const done = v.trickNumber - 1;
+  if (done < BOLD_TRICKS) return null;
+  const bold = v.tricksWon.findIndex((n) => n === done);
+  return bold >= 0 && bold !== v.seat ? bold : null;
 }
 
 /** Guard heart G: the CPU's highest heart. */
 export const guardHeart = (v: View): Card | undefined =>
   highest(v.hand.filter((c) => c.suit === "hearts"));
 
-/** Moon complete: a threat by X, the CPU holds Q♠, and X's points plus this trick's hearts make 13. */
+/**
+ * Moon complete (whole-game report only): a threat by X, the CPU holds Q♠,
+ * and X's points plus this trick's hearts make 13. P7 keeps Q♠ off every
+ * trick X can take, so no step needs this case on its own.
+ */
 export function moonComplete(v: View): number | null {
   const x = moonThreat(v);
   if (x === null || !holdsQueen(v)) return null;
@@ -188,9 +215,8 @@ export function canOvertake(v: View, x: number): boolean {
   return after.includes(x) && above(v, winning(v).card) >= 1;
 }
 
-/** X is winning the trick now, or can overtake it. */
-export const xWinsOrCanOvertake = (v: View, x: number): boolean =>
-  winning(v).seat === x || canOvertake(v, x);
+/** X can take the trick: X is winning it now, or X can overtake. */
+export const xCanTake = (v: View, x: number): boolean => winning(v).seat === x || canOvertake(v, x);
 
 // ── Explanations ────────────────────────────────────────────────────────────
 

@@ -18,14 +18,13 @@
  *   principle forbids, whatever the exact expected card is: following trick 1
  *   below the highest legal club (P2), playing over the winning card while
  *   holding a card that would lose (P1), Q♠ into a trick it wins (P5), A♠/K♠
- *   led while Q♠ is live (P5), not discarding a legal Q♠ (P5), spending the
- *   guard heart during a moon threat (P7), Q♠ dropped where it completes a
- *   moon (P7), keeping or passing Q♠/A♠/K♠ against the spade protection
- *   rule (P5).
+ *   led while Q♠ is live (P5), not discarding a legal Q♠ (P5), Q♠ played or
+ *   a heart or Q♠ discarded onto a trick the moon threat can take (P7),
+ *   keeping or passing Q♠/A♠/K♠ against the spade protection rule (P5).
  * - **procedure** checks require the chosen card to equal the card the step
  *   names, computed by this module's own small implementation of §2.4: the
  *   P3/P9 lead order, the P6 discard order, the P1 "highest loser" / "highest
- *   winner", the P7 guard plays, the P8 pass.
+ *   winner", the P7 moon-guard plays, the P8 pass.
  *
  * Blame: `principleId` is the principle whose rule the choice breaks (a
  * P5 or P7 filter step counts: leading Q♠ is a P5 violation). `attributedTo`
@@ -127,7 +126,8 @@ export const CHECKS = {
   "lead.moon-guard": {
     kind: "procedure",
     principle: "P7-MOON-GUARD",
-    description: "Moon threat and its highest heart cannot be beaten, but it did not lead it.",
+    description:
+      "Moon threat, and it did not lead to win: G when legal, else the card other than Q♠ that the fewest out cards beat.",
   },
   "lead.queen": {
     kind: "predicate",
@@ -149,26 +149,27 @@ export const CHECKS = {
     principle: "P9-EXIT",
     description: "Nothing dangerous to lead, and it did not lead the card least likely to win.",
   },
-  "follow.moon-complete-queen": {
+  "follow.moon-guard-queen": {
     kind: "predicate",
     principle: "P7-MOON-GUARD",
-    description: "Dropped Q♠ under A♠/K♠ on a trick X could take when that completes X's moon.",
-  },
-  "follow.moon-complete-cover": {
-    kind: "procedure",
-    principle: "P7-MOON-GUARD",
-    description: "Kept Q♠ in the moon-complete case but did not play its highest other spade.",
-  },
-  "follow.queen-under-honour": {
-    kind: "predicate",
-    principle: "P5-QUEEN",
-    description: "A♠/K♠ was winning a spade trick and it did not drop Q♠.",
+    description: "Played Q♠ on a trick the moon threat X can take, holding another led-suit card.",
   },
   "follow.moon-guard-take": {
     kind: "procedure",
     principle: "P7-MOON-GUARD",
     description:
-      "Moon threat, X winning a trick with points, and it could take it safely, but it did not.",
+      "Moon threat X can take the trick and a card other than Q♠ beats W, but it did not play the highest such card.",
+  },
+  "follow.moon-guard-low": {
+    kind: "procedure",
+    principle: "P7-MOON-GUARD",
+    description:
+      "Moon threat X can take the trick and nothing other than Q♠ beats W, but it did not play its lowest card other than Q♠.",
+  },
+  "follow.queen-under-honour": {
+    kind: "predicate",
+    principle: "P5-QUEEN",
+    description: "A♠/K♠ was winning a spade trick and it did not drop Q♠.",
   },
   "follow.free-trick": {
     kind: "predicate",
@@ -180,12 +181,6 @@ export const CHECKS = {
     kind: "predicate",
     principle: "P1-DUCK",
     description: "Played over the winning card while it held a led-suit card that would lose.",
-  },
-  "follow.moon-guard-keep": {
-    kind: "predicate",
-    principle: "P7-MOON-GUARD",
-    description:
-      "Moon threat and X can still overtake, but it ducked with its guard heart while it had another loser.",
   },
   "follow.duck-highest": {
     kind: "procedure",
@@ -208,10 +203,23 @@ export const CHECKS = {
     principle: "P1-DUCK",
     description: "Could not lose the trick, and did not win with its highest allowed card.",
   },
-  "discard.moon-complete-queen": {
+  "discard.moon-guard-point": {
     kind: "predicate",
     principle: "P7-MOON-GUARD",
-    description: "Discarded Q♠ onto a trick X could take when that completes X's moon.",
+    description:
+      "Moon threat X can take the trick, and it discarded Q♠, or a heart while holding a pointless card.",
+  },
+  "discard.moon-guard-low": {
+    kind: "procedure",
+    principle: "P7-MOON-GUARD",
+    description:
+      "Moon threat X can take the trick, and it did not discard its lowest pointless card (else its lowest heart).",
+  },
+  "discard.moon-guard-feed": {
+    kind: "procedure",
+    principle: "P7-MOON-GUARD",
+    description:
+      "Moon threat X cannot take the trick, and it did not discard Q♠ (else its highest heart) to give someone else a point.",
   },
   "discard.queen": {
     kind: "predicate",
@@ -222,11 +230,6 @@ export const CHECKS = {
     kind: "procedure",
     principle: "P5-QUEEN",
     description: "Void, Q♠ live, and it did not discard A♠ (then K♠).",
-  },
-  "discard.moon-guard-keep": {
-    kind: "predicate",
-    principle: "P7-MOON-GUARD",
-    description: "Moon threat, and it discarded its guard heart.",
   },
   "discard.high-heart": {
     kind: "procedure",
@@ -388,6 +391,36 @@ export function playKind(d: PlayDecision): "lead" | "follow" | "discard" {
   return d.hand.some((c) => c.suit === led) ? "follow" : "discard";
 }
 
+/** §2.1 Moon threat: points that make the only point-holder a threat, and the bold run of tricks. */
+const THREAT_POINTS = 6;
+const THREAT_TRICKS = 5;
+
+/** The seat that won a completed trick: the highest card of the suit led. */
+function trickWinner(t: CompletedTrick): number {
+  const led = t.cards[0]!.suit;
+  let best = 0;
+  t.cards.forEach((c, i) => {
+    if (c.suit === led && rv(c) > rv(t.cards[best]!)) best = i;
+  });
+  return (t.lead + best) % 4;
+}
+
+/**
+ * Moon threat X (§2.1), from the acting seat's view: X alone holds points and
+ * at least THREAT_POINTS, or X has won every completed trick, at least
+ * THREAT_TRICKS of them.
+ */
+export function moonThreatOf(d: PlayDecision): number | null {
+  const holders = [0, 1, 2, 3].filter((s) => (d.points[s] ?? 0) > 0);
+  if (holders.length > 1) return null;
+  const h = holders[0];
+  if (h !== undefined && h !== d.seat && (d.points[h] ?? 0) >= THREAT_POINTS) return h;
+  if (d.played.length < THREAT_TRICKS) return null;
+  const winners = new Set(d.played.map(trickWinner));
+  const only = winners.size === 1 ? [...winners][0]! : null;
+  return only !== null && only !== d.seat ? only : null;
+}
+
 /** Shared play context: the §2.1 terms that depend on the trick and the points. */
 function playContext(d: PlayDecision) {
   const playedCards = [...d.played.flatMap((t) => t.cards), ...d.trick.map((t) => t.card)];
@@ -396,7 +429,6 @@ function playContext(d: PlayDecision) {
   const qLive = !has(playedCards, QS);
   const qOut = qLive && !holdsQ;
   const trickPoints = d.trick.reduce((s, t) => s + points(t.card), 0);
-  const trickHearts = d.trick.filter((t) => t.card.suit === "hearts").length;
   const after = 3 - d.trick.length;
   const led = d.trick[0]?.card.suit;
   const inLed = d.trick.filter((t) => t.card.suit === led);
@@ -404,15 +436,9 @@ function playContext(d: PlayDecision) {
   const W = winning?.card ?? null;
   const winner = winning?.playerIndex ?? null;
 
-  // Moon threat (§2.1): points taken, all by one opponent X, X ≥ 10.
-  const holders = [0, 1, 2, 3].filter((s) => (d.points[s] ?? 0) > 0);
-  const X =
-    holders.length === 1 && holders[0] !== d.seat && (d.points[holders[0]!] ?? 0) >= 10
-      ? holders[0]!
-      : null;
+  const X = moonThreatOf(d);
   const hearts = d.hand.filter((c) => c.suit === "hearts");
   const G = hearts.length ? highest(hearts) : null;
-  const moonComplete = X !== null && holdsQ && (d.points[X] ?? 0) + trickHearts === 13;
   const seatsAfter = Array.from({ length: after }, (_, k) => (d.seat + k + 1) % 4);
   const xCanOvertake = X !== null && W !== null && seatsAfter.includes(X) && view.above(W) >= 1;
   const xWinning = X !== null && winner === X;
@@ -427,17 +453,25 @@ function playContext(d: PlayDecision) {
     W,
     X,
     G,
-    moonComplete,
-    xCanOvertake,
-    xWinning,
+    xCanTake: xWinning || xCanOvertake,
   };
 }
 
 function prescribeLead(d: PlayDecision, legal: readonly Card[]): Prescription {
   const { view, X, G, qLive } = playContext(d);
-  // 1. P7: a moon threat and an unbeatable guard heart.
-  if (X !== null && G && has(legal, G) && view.above(G) === 0) {
-    return { expected: G, attributedTo: "P7-MOON-GUARD", check: "lead.moon-guard" };
+  // 1. P7: a moon threat: lead to win. G if legal, else the fewest out cards above.
+  if (X !== null) {
+    const nonQ = without(legal, [QS]);
+    const expected =
+      G && has(legal, G)
+        ? G
+        : [...nonQ].sort(
+            (a, b) =>
+              view.above(a) - view.above(b) ||
+              rv(b) - rv(a) ||
+              SUIT_ORDER[a.suit] - SUIT_ORDER[b.suit]
+          )[0]!;
+    return { expected, attributedTo: "P7-MOON-GUARD", check: "lead.moon-guard" };
   }
   // 2. P5 (filter).
   let cands = without(legal, qLive ? [QS, AS, KS] : [QS]);
@@ -480,36 +514,39 @@ function prescribeLead(d: PlayDecision, legal: readonly Card[]): Prescription {
 
 function prescribeFollow(d: PlayDecision, legal: readonly Card[]): Prescription {
   const c = playContext(d);
-  const { view, W, holdsQ, after, X, G } = c;
+  const { W, holdsQ, after, X } = c;
   const w = W!;
   const spadesLed = c.led === "spades";
   const honourWinning = spadesLed && (same(w, KS) || same(w, AS));
 
-  // 1. P7, moon complete: keep the queen, play the highest other spade.
-  if (honourWinning && holdsQ && c.moonComplete && (c.xWinning || c.xCanOvertake)) {
+  // 1. P7: X can take the trick. Beat W with the highest card other than Q♠,
+  //    else play the lowest card other than Q♠.
+  if (X !== null && c.xCanTake) {
+    const nonQ = without(legal, [QS]);
+    const beaters = nonQ.filter((x) => rv(x) > rv(w));
+    const forbidden = [
+      { cards: [QS].filter((x) => has(legal, x)), check: "follow.moon-guard-queen" as const },
+    ];
+    if (beaters.length) {
+      return {
+        expected: highest(beaters),
+        attributedTo: "P7-MOON-GUARD",
+        check: "follow.moon-guard-take",
+        forbidden,
+      };
+    }
     return {
-      expected: highest(without(legal, [QS])),
+      expected: lowest(nonQ),
       attributedTo: "P7-MOON-GUARD",
-      check: "follow.moon-complete-cover",
-      refine: (ch) => (isQS(ch) ? "follow.moon-complete-queen" : null),
+      check: "follow.moon-guard-low",
+      forbidden,
     };
   }
   // 2. P5: the queen cannot win under A♠/K♠.
   if (honourWinning && holdsQ) {
     return { expected: QS, attributedTo: "P5-QUEEN", check: "follow.queen-under-honour" };
   }
-  // 3. P7: take a pointed trick X is winning, as last seat or with a certain winner.
-  if (X !== null && c.xWinning && c.trickPoints > 0) {
-    const drop = spadesLed && c.qOut && after >= 1 ? [QS, AS, KS] : [QS];
-    const hs = without(legal, drop);
-    if (hs.length) {
-      const h = highest(hs);
-      if (rv(h) > rv(w) && (after === 0 || view.above(h) === 0)) {
-        return { expected: h, attributedTo: "P7-MOON-GUARD", check: "follow.moon-guard-take" };
-      }
-    }
-  }
-  // 4. P2: a free trick — the highest led-suit card other than Q♠.
+  // 3. P2: a free trick — the highest led-suit card other than Q♠.
   if (d.trickNumber === 1 || (after === 0 && c.trickPoints === 0)) {
     const nonQ = without(legal, [QS]);
     return {
@@ -518,21 +555,17 @@ function prescribeFollow(d: PlayDecision, legal: readonly Card[]): Prescription 
       check: "follow.free-trick",
     };
   }
-  // 5. P1: the highest card that loses (P7 filter: keep the guard heart).
+  // 4. P1: the highest card that loses.
   const lower = legal.filter((x) => rv(x) < rv(w));
   if (lower.length) {
-    const guardOff =
-      X !== null && c.xCanOvertake && G !== null && has(lower, G) && lower.length >= 2;
-    const cands = guardOff ? without(lower, [G]) : lower;
     return {
-      expected: highest(cands),
+      expected: highest(lower),
       attributedTo: "P1-DUCK",
       check: "follow.duck-highest",
-      forbidden: guardOff ? [{ cards: [G], check: "follow.moon-guard-keep" }] : [],
       refine: (ch) => (rv(ch) > rv(w) ? "follow.over-when-could-duck" : null),
     };
   }
-  // 6. Every card beats W.
+  // 5. Every card beats W.
   const cands = without(legal, [QS]);
   const forbidden: { cards: Card[]; check: CheckId }[] = [
     { cards: [QS].filter((x) => has(legal, x)), check: "follow.queen-into-win" },
@@ -568,51 +601,53 @@ function prescribeFollow(d: PlayDecision, legal: readonly Card[]): Prescription 
 
 function prescribeDiscard(d: PlayDecision, legal: readonly Card[]): Prescription {
   const c = playContext(d);
-  const { view, X, G, qLive } = c;
-  const forbidden: { cards: Card[]; check: CheckId }[] = [];
-  let cands = [...legal];
-  // 1. P7 (filter): never complete X's moon with the queen.
-  if (c.moonComplete && (c.xWinning || c.xCanOvertake) && has(cands, QS)) {
-    cands = without(cands, [QS]);
-    forbidden.push({ cards: [QS], check: "discard.moon-complete-queen" });
+  const { view, X, qLive } = c;
+  // 1. P7: a moon threat X.
+  if (X !== null) {
+    const hearts = legal.filter((x) => x.suit === "hearts");
+    if (c.xCanTake) {
+      // a. Feed X nothing: the lowest pointless card, else the lowest heart.
+      const pointless = legal.filter((x) => x.suit !== "hearts" && !isQS(x));
+      return {
+        expected: lowest(pointless.length ? pointless : hearts),
+        attributedTo: "P7-MOON-GUARD",
+        check: "discard.moon-guard-low",
+        forbidden: [
+          { cards: pointless.length ? [...hearts, QS] : [QS], check: "discard.moon-guard-point" },
+        ],
+      };
+    }
+    // b. X cannot take it: Q♠, else the highest heart.
+    if (has(legal, QS) || hearts.length) {
+      return {
+        expected: has(legal, QS) ? QS : highest(hearts),
+        attributedTo: "P7-MOON-GUARD",
+        check: "discard.moon-guard-feed",
+      };
+    }
   }
+  const cands = [...legal];
   // 2. P5: the queen.
   if (has(cands, QS)) {
-    return { expected: QS, attributedTo: "P5-QUEEN", check: "discard.queen", forbidden };
+    return { expected: QS, attributedTo: "P5-QUEEN", check: "discard.queen" };
   }
   // 3. P5: A♠, then K♠, while the queen is live.
   if (qLive) {
     const honour = [AS, KS].find((x) => has(cands, x));
     if (honour) {
-      return {
-        expected: honour,
-        attributedTo: "P5-QUEEN",
-        check: "discard.spade-honour",
-        forbidden,
-      };
+      return { expected: honour, attributedTo: "P5-QUEEN", check: "discard.spade-honour" };
     }
   }
-  // 4. P7 (filter): keep the guard heart.
-  if (X !== null && G && has(cands, G)) {
-    cands = without(cands, [G]);
-    forbidden.push({ cards: [G], check: "discard.moon-guard-keep" });
-  }
-  // 5. P6: the highest HIGH heart.
+  // 4. P6: the highest HIGH heart.
   const high = cands.filter((x) => view.highHeart(x));
   if (high.length) {
-    return {
-      expected: highest(high),
-      attributedTo: "P6-DISCARD",
-      check: "discard.high-heart",
-      forbidden,
-    };
+    return { expected: highest(high), attributedTo: "P6-DISCARD", check: "discard.high-heart" };
   }
-  // 6. P6: the most dangerous card.
+  // 5. P6: the most dangerous card.
   return {
     expected: view.mostDangerous(cands),
     attributedTo: "P6-DISCARD",
     check: "discard.most-dangerous",
-    forbidden,
   };
 }
 

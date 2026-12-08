@@ -1,12 +1,12 @@
 /**
- * The conservative CPU's play procedures (#3159): docs/hearts/CONSERVATIVE_AI.md
+ * The conservative CPU's play procedures (#3159, #4125): docs/hearts/CONSERVATIVE_AI.md
  * §2.4 Leading / Following / Discarding, one function per procedure and one
  * block per numbered step. Legality comes only from the engine's
  * `getValidPlays`; every step chooses among those cards. No RNG.
  *
  * Attribution (§2.3): a decision is credited to the step that names the card.
- * Filter steps (lead 2, discard 1 and 4, follow 5's guard, follow 6b) only
- * remove candidates and get no credit. A single legal card has no principle.
+ * Filter steps (lead 2, follow 5b) only remove candidates and get no credit.
+ * A single legal card has no principle.
  */
 
 import { getValidPlays, isQueenOfSpades } from "../engine";
@@ -16,7 +16,6 @@ import {
   type View,
   above,
   below,
-  canOvertake,
   first,
   guardHeart,
   has,
@@ -27,7 +26,6 @@ import {
   isSpadeHonour,
   label,
   lowest,
-  moonComplete,
   moonThreat,
   mostDangerous,
   playersAfter,
@@ -39,7 +37,7 @@ import {
   viewOf,
   winning,
   without,
-  xWinsOrCanOvertake,
+  xCanTake,
 } from "./terms";
 
 export interface PlayDecision {
@@ -55,6 +53,8 @@ const pick = (card: Card, principle: PrincipleId, reason: string): PlayDecision 
   principle,
   reason: `${label(card)}: ${reason}`,
 });
+
+const isPointless = (c: Card): boolean => c.suit !== "hearts" && !isQueenOfSpades(c);
 
 /** The conservative CPU's card for `seat` (§2.3, §2.4). */
 export function choosePlay(state: HeartsState, seat: number): PlayDecision {
@@ -76,10 +76,19 @@ export function choosePlay(state: HeartsState, seat: number): PlayDecision {
 // ── Leading ─────────────────────────────────────────────────────────────────
 
 function lead(v: View, legal: readonly Card[]): PlayDecision {
-  // 1. P7: with a moon threat, lead G when no out heart can beat it.
-  const g = guardHeart(v);
-  if (moonThreat(v) !== null && g && has(legal, g) && above(v, g) === 0) {
-    return pick(g, "P7-MOON-GUARD", "a sure-winning heart takes a point from the moon threat.");
+  // 1. P7: with a moon threat, lead to win: G when it is legal, otherwise the
+  //    card other than Q♠ that the fewest out cards beat.
+  if (moonThreat(v) !== null) {
+    const g = guardHeart(v);
+    if (g && has(legal, g)) {
+      return pick(g, "P7-MOON-GUARD", "it leads its highest heart to win a point off the threat.");
+    }
+    const card = first(
+      without(legal, isQueenOfSpades),
+      (a, b) =>
+        above(v, a) - above(v, b) || rankValue(b) - rankValue(a) || suitOrder(a) - suitOrder(b)
+    )!;
+    return pick(card, "P7-MOON-GUARD", "it leads the card fewest out cards beat, to win the lead.");
   }
 
   // 2. P5 (filter): never lead Q♠, nor A♠/K♠ while Q♠ is live.
@@ -131,57 +140,46 @@ function follow(v: View, legal: readonly Card[]): PlayDecision {
     after: playersAfter(v),
     spadesLed: w.card.suit === "spades",
   };
-  return queenUnderHonour(f) ?? moonTake(f) ?? freeTrick(f) ?? duck(f) ?? forcedWin(f);
+  return moonFollow(f) ?? queenUnderHonour(f) ?? freeTrick(f) ?? duck(f) ?? forcedWin(f);
 }
 
-/** Steps 1-2: spades led, the CPU holds Q♠ and W is A♠/K♠. */
+/**
+ * Step 1, P7: a moon threat X can take this trick. Win it with the highest
+ * led-suit card other than Q♠ that beats W (pointed trick or not, A♠/K♠
+ * included); if none beats W, play the lowest led-suit card other than Q♠,
+ * keeping the high cards that can win a trick from X later.
+ */
+function moonFollow({ v, suit, w }: Follow): PlayDecision | undefined {
+  const x = moonThreat(v);
+  if (x === null || !xCanTake(v, x)) return undefined;
+  const others = without(suit, isQueenOfSpades);
+  const take = highest(others.filter((c) => rankValue(c) > rankValue(w.card)));
+  if (take) return pick(take, "P7-MOON-GUARD", "it takes the trick from the moon threat.");
+  return pick(lowest(others)!, "P7-MOON-GUARD", "it gives the threat its lowest card.");
+}
+
+/** Step 2, P5: spades led, the CPU holds Q♠ and W is A♠/K♠: Q♠ cannot win; drop it. */
 function queenUnderHonour({ v, suit, w, spadesLed }: Follow): PlayDecision | undefined {
   if (!spadesLed || !isSpadeHonour(w.card) || !holdsQueen(v)) return undefined;
-  // 1. P7: never drop Q♠ when that completes X's moon.
-  const complete = moonComplete(v);
-  if (complete !== null && xWinsOrCanOvertake(v, complete)) {
-    const card = highest(without(suit, isQueenOfSpades))!;
-    return pick(card, "P7-MOON-GUARD", "dropping the queen here would complete the moon.");
-  }
-  // 2. P5: Q♠ cannot win; drop it.
   const queen = suit.find(isQueenOfSpades)!;
   return pick(queen, "P5-QUEEN", "the queen cannot win under a higher spade, so it goes now.");
 }
 
-/** Step 3, P7: take a pointed trick X is winning, as last player or with a certain winner. */
-function moonTake({ v, suit, w, after, spadesLed }: Follow): PlayDecision | undefined {
-  const x = moonThreat(v);
-  if (x === null || w.seat !== x || trickPoints(v) === 0) return undefined;
-  const shieldHonours = spadesLed && queenOut(v) && after >= 1;
-  const h = highest(
-    without(suit, (c) => isQueenOfSpades(c) || (shieldHonours && isSpadeHonour(c)))
-  );
-  if (h && rankValue(h) > rankValue(w.card) && (after === 0 || above(v, h) === 0)) {
-    return pick(h, "P7-MOON-GUARD", "taking a point from the moon threat stops the moon.");
-  }
-  return undefined;
-}
-
-/** Step 4, P2: trick 1, or last to a trick with no points, is free: shed the highest. */
+/** Step 3, P2: trick 1, or last to a trick with no points, is free: shed the highest. */
 function freeTrick({ v, suit, after }: Follow): PlayDecision | undefined {
   if (v.trickNumber !== 1 && !(after === 0 && trickPoints(v) === 0)) return undefined;
   const card = highest(without(suit, isQueenOfSpades)) ?? suit[0]!;
   return pick(card, "P2-FREE-TRICK", "the trick cannot hold points, so it sheds its highest.");
 }
 
-/** Step 5, P1: duck with the highest card that still loses (P7 filter keeps G first). */
-function duck({ v, suit, w }: Follow): PlayDecision | undefined {
-  let losers = suit.filter((c) => rankValue(c) < rankValue(w.card));
+/** Step 4, P1: duck with the highest card that still loses. */
+function duck({ suit, w }: Follow): PlayDecision | undefined {
+  const losers = suit.filter((c) => rankValue(c) < rankValue(w.card));
   if (losers.length === 0) return undefined;
-  const x = moonThreat(v);
-  const g = guardHeart(v);
-  if (x !== null && canOvertake(v, x) && g && has(losers, g) && losers.length >= 2) {
-    losers = without(losers, (c) => c.suit === g.suit && c.rank === g.rank);
-  }
   return pick(highest(losers)!, "P1-DUCK", "the highest card that still loses the trick.");
 }
 
-/** Step 6: every led-suit card beats W. */
+/** Step 5: every led-suit card beats W. */
 function forcedWin({ v, suit, after, spadesLed }: Follow): PlayDecision {
   // a. Candidates: the led-suit cards other than Q♠.
   let candidates = without(suit, isQueenOfSpades);
@@ -201,38 +199,42 @@ function forcedWin({ v, suit, after, spadesLed }: Follow): PlayDecision {
 // ── Discarding ──────────────────────────────────────────────────────────────
 
 function discard(v: View, legal: readonly Card[]): PlayDecision {
-  let candidates: Card[] = [...legal];
-
-  // 1. P7 (filter): no Q♠ on a trick that would complete X's moon.
-  const complete = moonComplete(v);
-  if (complete !== null && xWinsOrCanOvertake(v, complete)) {
-    candidates = without(candidates, isQueenOfSpades);
+  // 1. P7: with a moon threat X.
+  const x = moonThreat(v);
+  if (x !== null) {
+    if (xCanTake(v, x)) {
+      // a. X can take the trick: feed it nothing and keep the high cards. The
+      //    lowest pointless card, else the lowest heart; never Q♠ (Q♠ alone
+      //    would be the only legal card).
+      const pointless = legal.filter(isPointless);
+      const hearts = legal.filter((c) => c.suit === "hearts");
+      const card = lowest(pointless.length > 0 ? pointless : hearts)!;
+      return pick(card, "P7-MOON-GUARD", "it feeds the moon threat nothing it can avoid.");
+    }
+    // b. X cannot take it: a point here stops the moon. Q♠, else the highest heart.
+    const point = legal.find(isQueenOfSpades) ?? highest(legal.filter((c) => c.suit === "hearts"));
+    if (point) {
+      return pick(point, "P7-MOON-GUARD", "a point to anyone but the threat stops the moon.");
+    }
   }
 
   // 2. P5: the queen, the first time it cannot win.
-  const queen = candidates.find(isQueenOfSpades);
+  const queen = legal.find(isQueenOfSpades);
   if (queen) return pick(queen, "P5-QUEEN", "void in the led suit, it sheds the queen.");
 
   // 3. P5: A♠, then K♠, while Q♠ is live.
   if (queenLive(v)) {
     for (const rank of [1, 13] as const) {
-      const card = candidates.find((c) => c.suit === "spades" && c.rank === rank);
+      const card = legal.find((c) => c.suit === "spades" && c.rank === rank);
       if (card) return pick(card, "P5-QUEEN", "a spade honour attracts the unplayed queen.");
     }
   }
 
-  // 4. P7 (filter): keep G while there is a moon threat. The length guard is
-  // defensive only: §2.4 shows removing G can never empty the candidates here.
-  const g = guardHeart(v);
-  if (moonThreat(v) !== null && g && candidates.length > 1) {
-    candidates = without(candidates, (c) => c.suit === g.suit && c.rank === g.rank);
-  }
-
-  // 5. P6: the highest HIGH heart.
-  const highHeart = highest(candidates.filter((c) => isHighHeart(v, c)));
+  // 4. P6: the highest HIGH heart.
+  const highHeart = highest(legal.filter((c) => isHighHeart(v, c)));
   if (highHeart) return pick(highHeart, "P6-DISCARD", "its highest high heart goes next.");
 
-  // 6. P6 (via P4): the most dangerous card.
-  const card = mostDangerous(v, candidates)!;
+  // 5. P6 (via P4): the most dangerous card.
+  const card = mostDangerous(v, legal)!;
   return pick(card, "P6-DISCARD", "the card most likely to be forced to win later.");
 }

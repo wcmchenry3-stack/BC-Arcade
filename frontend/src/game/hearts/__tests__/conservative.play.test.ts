@@ -8,7 +8,7 @@ import { selectCardToPlay } from "../ai";
 import { getValidPlays, setRng } from "../engine";
 import { choosePlay } from "../conservative/play";
 import type { Card, HeartsState } from "../types";
-import { name, positionState, withHandOrder } from "./helpers/conservativeFixtures";
+import { card, name, positionState, withHandOrder } from "./helpers/conservativeFixtures";
 import type { Position } from "./helpers/conservativeFixtures";
 
 interface Case {
@@ -130,7 +130,7 @@ const LEAD: Case[] = [
 // ── Following ────────────────────────────────────────────────────────────────
 const FOLLOW: Case[] = [
   {
-    id: "step 1 P7: keeps Q♠ off X's A♠ when that completes the moon (R30)",
+    id: "step 1b P7: nothing beats X's A♠, so the lowest spade; Q♠ stays off (R30)",
     pos: {
       seat: 3,
       trickNumber: 6,
@@ -143,11 +143,11 @@ const FOLLOW: Case[] = [
       heartsBroken: true,
       points: [0, 13, 0, 0],
     },
-    expected: "KS",
+    expected: "3S",
     principle: "P7-MOON-GUARD",
   },
   {
-    id: "step 1 P7: X still to play could overtake K♠, so the queen stays (R38)",
+    id: "step 1b P7: X still to play could overtake K♠, so the lowest spade; the queen stays (R38)",
     pos: {
       seat: 3,
       trickNumber: 7,
@@ -157,7 +157,7 @@ const FOLLOW: Case[] = [
       heartsBroken: true,
       points: [0, 13, 0, 0],
     },
-    expected: "JS",
+    expected: "3S",
     principle: "P7-MOON-GUARD",
   },
   {
@@ -190,7 +190,7 @@ const FOLLOW: Case[] = [
     principle: "P5-QUEEN",
   },
   {
-    id: "step 3 P7: last to play, takes a pointed trick from X (R25)",
+    id: "step 1a P7: last to play, takes a pointed trick from X (R25)",
     pos: {
       seat: 3,
       trickNumber: 5,
@@ -213,7 +213,7 @@ const FOLLOW: Case[] = [
     principle: "P7-MOON-GUARD",
   },
   {
-    id: "step 3 P7: a certain winner takes the trick from X with a player to come (R31)",
+    id: "step 1a P7: a certain winner takes the trick from X with a player to come (R31)",
     pos: {
       seat: 2,
       trickNumber: 5,
@@ -235,7 +235,7 @@ const FOLLOW: Case[] = [
     principle: "P7-MOON-GUARD",
   },
   {
-    id: "step 3 skipped: A♠ may not be the guard's winner with Q♠ out and a player to come (R40)",
+    id: "step 1a P7: A♠ takes X's heart trick even with Q♠ out and a player to come (R40)",
     pos: {
       seat: 3,
       trickNumber: 6,
@@ -254,11 +254,11 @@ const FOLLOW: Case[] = [
       heartsBroken: true,
       points: [0, 12, 0, 0],
     },
-    expected: "2S",
-    principle: "P1-DUCK",
+    expected: "AS",
+    principle: "P7-MOON-GUARD",
   },
   {
-    id: "step 4 P2: trick 1 from 2nd seat plays the highest club (R01)",
+    id: "step 3 P2: trick 1 from 2nd seat plays the highest club (R01)",
     pos: {
       seat: 1,
       trickNumber: 1,
@@ -269,7 +269,7 @@ const FOLLOW: Case[] = [
     principle: "P2-FREE-TRICK",
   },
   {
-    id: "step 4 P2: trick 1 from 3rd seat plays the highest club (R02)",
+    id: "step 3 P2: trick 1 from 3rd seat plays the highest club (R02)",
     pos: {
       seat: 2,
       trickNumber: 1,
@@ -283,7 +283,7 @@ const FOLLOW: Case[] = [
     principle: "P2-FREE-TRICK",
   },
   {
-    id: "step 4 P2: trick 1 from 4th seat plays the highest club (R03)",
+    id: "step 3 P2: trick 1 from 4th seat plays the highest club (R03)",
     pos: {
       seat: 3,
       trickNumber: 1,
@@ -298,7 +298,7 @@ const FOLLOW: Case[] = [
     principle: "P2-FREE-TRICK",
   },
   {
-    id: "step 4 P2: last to a pointless trick, wins with the ace (R12)",
+    id: "step 3 P2: last to a pointless trick, wins with the ace (R12)",
     pos: {
       seat: 0,
       trickNumber: 3,
@@ -317,7 +317,7 @@ const FOLLOW: Case[] = [
     principle: "P2-FREE-TRICK",
   },
   {
-    id: "step 5 P1: last seat, but a heart in the trick, so it ducks (R13)",
+    id: "step 4 P1: last seat, but a heart in the trick, so it ducks (R13)",
     pos: {
       seat: 0,
       trickNumber: 3,
@@ -337,7 +337,7 @@ const FOLLOW: Case[] = [
     principle: "P1-DUCK",
   },
   {
-    id: "step 5 P1: the highest card that still loses (R06)",
+    id: "step 4 P1: the highest card that still loses (R06)",
     pos: {
       seat: 0,
       trickNumber: 2,
@@ -349,7 +349,7 @@ const FOLLOW: Case[] = [
     principle: "P1-DUCK",
   },
   {
-    id: "step 5 P7 filter: keeps the guard heart while X can overtake, ducks lower (R42)",
+    id: "step 1b P7: cannot beat the queen while X can overtake, so the lowest heart (R42)",
     pos: {
       seat: 3,
       trickNumber: 5,
@@ -364,11 +364,11 @@ const FOLLOW: Case[] = [
       heartsBroken: true,
       points: [0, 14, 0, 0],
     },
-    expected: "8H",
-    principle: "P1-DUCK",
+    expected: "3H",
+    principle: "P7-MOON-GUARD",
   },
   {
-    id: "step 6c P1: cannot lose, so wins with the highest (R08)",
+    id: "step 5c P1: cannot lose, so wins with the highest (R08)",
     pos: {
       seat: 1,
       trickNumber: 2,
@@ -383,7 +383,7 @@ const FOLLOW: Case[] = [
     principle: "P1-DUCK",
   },
   {
-    id: "step 6a: a forced spade win never uses its own Q♠; A♠ is fine as it holds her (R09)",
+    id: "step 5a: a forced spade win never uses its own Q♠; A♠ is fine as it holds her (R09)",
     pos: {
       seat: 2,
       trickNumber: 2,
@@ -395,7 +395,7 @@ const FOLLOW: Case[] = [
     principle: "P1-DUCK",
   },
   {
-    id: "step 6b P5 filter: A♠ removed with Q♠ out and players to come; P1 plays J♠ (R10)",
+    id: "step 5b P5 filter: A♠ removed with Q♠ out and players to come; P1 plays J♠ (R10)",
     pos: {
       seat: 1,
       trickNumber: 3,
@@ -410,7 +410,7 @@ const FOLLOW: Case[] = [
     principle: "P1-DUCK",
   },
   {
-    id: "step 6b P5: only A♠/K♠ left after the filter, so the lower, K♠ (R36)",
+    id: "step 5b P5: only A♠/K♠ left after the filter, so the lower, K♠ (R36)",
     pos: {
       seat: 2,
       trickNumber: 2,
@@ -426,7 +426,7 @@ const FOLLOW: Case[] = [
 // ── Discarding ───────────────────────────────────────────────────────────────
 const DISCARD: Case[] = [
   {
-    id: "step 1 P7 filter: no Q♠ where X could overtake and complete the moon; P6 next (R39)",
+    id: "step 1a P7: X could overtake, so no Q♠ or heart: the lowest pointless card (R39)",
     pos: {
       seat: 3,
       trickNumber: 7,
@@ -436,8 +436,8 @@ const DISCARD: Case[] = [
       heartsBroken: true,
       points: [0, 13, 0, 0],
     },
-    expected: "JS",
-    principle: "P6-DISCARD",
+    expected: "3S",
+    principle: "P7-MOON-GUARD",
   },
   {
     id: "step 2 P5: the first void discards Q♠ (R14)",
@@ -484,7 +484,7 @@ const DISCARD: Case[] = [
     principle: "P5-QUEEN",
   },
   {
-    id: "step 4 P7 filter: keeps A♥ as the guard; P6 discards K♥ (R23)",
+    id: "step 1a P7: X is winning, so no heart: the lowest pointless card (R23)",
     pos: {
       seat: 0,
       trickNumber: 4,
@@ -500,11 +500,11 @@ const DISCARD: Case[] = [
       ],
       points: [0, 0, 0, 13],
     },
-    expected: "KH",
-    principle: "P6-DISCARD",
+    expected: "3C",
+    principle: "P7-MOON-GUARD",
   },
   {
-    id: "step 5 P6: the highest high heart (R16)",
+    id: "step 4 P6: the highest high heart (R16)",
     pos: {
       seat: 2,
       trickNumber: 3,
@@ -523,7 +523,7 @@ const DISCARD: Case[] = [
     principle: "P6-DISCARD",
   },
   {
-    id: "step 5 P6: Q♠ played, so A♠ is just a card and the high heart goes (R18)",
+    id: "step 4 P6: Q♠ played, so A♠ is just a card and the high heart goes (R18)",
     pos: {
       seat: 0,
       trickNumber: 4,
@@ -544,7 +544,7 @@ const DISCARD: Case[] = [
     principle: "P6-DISCARD",
   },
   {
-    id: "step 6 P6 via P4: the most dangerous card, J♦ of J-10-9-8-6 (R17)",
+    id: "step 5 P6 via P4: the most dangerous card, J♦ of J-10-9-8-6 (R17)",
     pos: {
       seat: 0,
       trickNumber: 2,
@@ -556,7 +556,7 @@ const DISCARD: Case[] = [
     principle: "P6-DISCARD",
   },
   {
-    id: "step 6 P6 via P4: trick 1 void, the ace of unguarded diamonds (R05)",
+    id: "step 5 P6 via P4: trick 1 void, the ace of unguarded diamonds (R05)",
     pos: {
       seat: 1,
       trickNumber: 1,
@@ -568,7 +568,248 @@ const DISCARD: Case[] = [
   },
 ];
 
-const ALL = [...LEAD, ...FOLLOW, ...DISCARD];
+// ── Moon threat (#4125) ──────────────────────────────────────────────────────
+const R43_POS: Position = {
+  seat: 3,
+  trickNumber: 9,
+  hand: "3D QS 10S QD KS",
+  played: [
+    { lead: 2, cards: "2C KC 9C QC" },
+    { lead: 3, cards: "JS 8S 9S 7S" },
+    { lead: 3, cards: "JC 6C 10C AC" },
+    { lead: 2, cards: "AD KD 4D JD" },
+    { lead: 2, cards: "9D 6D AS 10D" },
+    { lead: 1, cards: "8C 8H 4C 5C" },
+    { lead: 1, cards: "JH 7H 10H 9H" },
+    { lead: 1, cards: "8D 2D 5D AH" },
+  ],
+  trick: [
+    [1, "7D"],
+    [2, "3S"],
+  ],
+  heartsBroken: true,
+  points: [0, 6, 0, 0],
+};
+const BOLD_PLAYED = [
+  { lead: 2, cards: "2C AC JC 8C" },
+  { lead: 3, cards: "AD JD 9D QD" },
+  { lead: 3, cards: "KD 7D 8D 10D" },
+  { lead: 3, cards: "KC 3C 7C 9C" },
+  { lead: 3, cards: "QC AS 6C 5C" },
+];
+const R47_POS: Position = {
+  seat: 2,
+  trickNumber: 5,
+  hand: "9S 2D 7S 6D 7D 2H 5D 4H 5H",
+  played: [
+    { lead: 3, cards: "2C AC 10C 8C" },
+    { lead: 0, cards: "AD QD KD QS" },
+    { lead: 0, cards: "AS 4S 6S 2S" },
+    { lead: 0, cards: "KC 3C 4C 6C" },
+  ],
+  trick: [
+    [0, "QC"],
+    [1, "7C"],
+  ],
+  points: [13, 0, 0, 0],
+};
+const R51_POS: Position = {
+  seat: 3,
+  trickNumber: 4,
+  hand: "5D 3S 3D 8S 4D 5H 2H AD QD 10D",
+  played: [
+    { lead: 2, cards: "2C 6C 10C 5C" },
+    { lead: 0, cards: "AS 6S 7S QS" },
+    { lead: 0, cards: "JS 4S 2S KS" },
+  ],
+  points: [13, 0, 0, 0],
+};
+
+const MOON: Case[] = [
+  {
+    id: "threat at 6 points: takes X's trick with Q♦ instead of ducking (R43)",
+    pos: R43_POS,
+    expected: "QD",
+    principle: "P7-MOON-GUARD",
+  },
+  {
+    id: "5 points is no threat: ducks with 7♦, keeps A♦ (R44)",
+    pos: {
+      seat: 0,
+      trickNumber: 4,
+      hand: "3H 5D 3D 5C 4C 7D AC 8C 9C AD",
+      played: [
+        { lead: 0, cards: "2C KC 4D QC" },
+        { lead: 1, cards: "JS AS KS AH" },
+        { lead: 2, cards: "KH JH QH 6H" },
+      ],
+      trick: [
+        [2, "KD"],
+        [3, "10D"],
+      ],
+      heartsBroken: true,
+      points: [0, 0, 5, 0],
+    },
+    expected: "7D",
+    principle: "P1-DUCK",
+  },
+  {
+    id: "bold threat: X won all 5 tricks with no points, so K♠ takes its J♠ (R45)",
+    pos: {
+      seat: 0,
+      trickNumber: 6,
+      hand: "KS 9S 4D 7S 10S 3H 3D 5H",
+      played: BOLD_PLAYED,
+      trick: [[3, "JS"]],
+    },
+    expected: "KS",
+    principle: "P7-MOON-GUARD",
+  },
+  {
+    id: "4 straight tricks is not yet bold: ducks with 10♠ under J♠",
+    pos: {
+      seat: 0,
+      trickNumber: 5,
+      hand: "KS 9S 4D 7S 10S 3H 3D 5H 6C",
+      played: BOLD_PLAYED.slice(0, 4),
+      trick: [[3, "JS"]],
+    },
+    expected: "10S",
+    principle: "P1-DUCK",
+  },
+  {
+    id: "takes X's trick with Q♠ already in it (R46)",
+    pos: {
+      seat: 3,
+      trickNumber: 5,
+      hand: "4S 3S 6S 6C 9S 4D 5C AS KS",
+      played: [
+        { lead: 2, cards: "2C 10C AC 3C" },
+        { lead: 0, cards: "KC JH 7C 9C" },
+        { lead: 0, cards: "AH 9H 5H QH" },
+        { lead: 0, cards: "KH 7H 3H 6H" },
+      ],
+      trick: [
+        [0, "QS"],
+        [1, "7S"],
+        [2, "2S"],
+      ],
+      heartsBroken: true,
+      points: [9, 0, 0, 0],
+    },
+    expected: "AS",
+    principle: "P7-MOON-GUARD",
+  },
+  {
+    id: "discard 1a: X is winning, so no heart: the lowest pointless card (R47)",
+    pos: R47_POS,
+    expected: "2D",
+    principle: "P7-MOON-GUARD",
+  },
+  {
+    id: "discard 1b: X cannot take the trick, so Q♠ goes on it (R48)",
+    pos: {
+      seat: 3,
+      trickNumber: 10,
+      hand: "KS 6C QS KC",
+      played: [
+        { lead: 3, cards: "2C 9C 3C AC" },
+        { lead: 2, cards: "8S 6S AS 9S" },
+        { lead: 0, cards: "JD 9D 10D 5D" },
+        { lead: 0, cards: "JS 4S 7H 10S" },
+        { lead: 0, cards: "AH 9H AD 8H" },
+        { lead: 0, cards: "KH 6H QC 4H" },
+        { lead: 0, cards: "QH 3H 2D 2H" },
+        { lead: 0, cards: "JH 5H 3D 5C" },
+        { lead: 0, cards: "10H 2S 4C 5S" },
+      ],
+      trick: [
+        [0, "8D"],
+        [1, "KD"],
+        [2, "4D"],
+      ],
+      heartsBroken: true,
+      points: [13, 0, 0, 0],
+    },
+    expected: "QS",
+    principle: "P7-MOON-GUARD",
+  },
+  {
+    id: "discard 1b: X cannot take the trick and no Q♠, so the highest heart (R49)",
+    pos: {
+      seat: 2,
+      trickNumber: 5,
+      hand: "8C 3C 7H QC 9H 9C AC KC JC",
+      played: [
+        { lead: 2, cards: "2C 6C 10C 5C" },
+        { lead: 0, cards: "AS 6S 7S QS" },
+        { lead: 0, cards: "JS 4S 2S KS" },
+        { lead: 3, cards: "AD 9D KD 2D" },
+      ],
+      trick: [
+        [3, "QD"],
+        [0, "8D"],
+        [1, "JD"],
+      ],
+      points: [13, 0, 0, 0],
+    },
+    expected: "9H",
+    principle: "P7-MOON-GUARD",
+  },
+  {
+    id: "lead 1: the guard heart even when a higher heart is out (R50)",
+    pos: {
+      seat: 3,
+      trickNumber: 9,
+      hand: "QC 8C 10H 5C 7S",
+      played: [
+        { lead: 1, cards: "2C 3C AC KC" },
+        { lead: 3, cards: "QD 8D JD AD" },
+        { lead: 2, cards: "2D 6D 7D KD" },
+        { lead: 1, cards: "2S 5S 3S KS" },
+        { lead: 0, cards: "QS 9S KH 10S" },
+        { lead: 0, cards: "AH 4C 3H 2H" },
+        { lead: 0, cards: "QH 4S 4H 7H" },
+        { lead: 0, cards: "JS 6S 3D AS" },
+      ],
+      heartsBroken: true,
+      points: [20, 0, 0, 0],
+    },
+    expected: "10H",
+    principle: "P7-MOON-GUARD",
+  },
+  {
+    id: "lead 1: hearts not broken, so the card fewest out cards beat (R51)",
+    pos: R51_POS,
+    expected: "AD",
+    principle: "P7-MOON-GUARD",
+  },
+  {
+    id: "two players hold points: no threat, ducks with 10♥ (R52)",
+    pos: {
+      seat: 1,
+      trickNumber: 6,
+      hand: "6D 5S 10H 7D 4H 3H 4C 6H",
+      played: [
+        { lead: 2, cards: "2C 6C 10C 5C" },
+        { lead: 0, cards: "AS 6S 7S QS" },
+        { lead: 0, cards: "JS 4S 2S KS" },
+        { lead: 3, cards: "AD 9D KD 2D" },
+        { lead: 3, cards: "QD 8D JD 9H" },
+      ],
+      trick: [
+        [3, "2H"],
+        [0, "AH"],
+      ],
+      heartsBroken: true,
+      points: [13, 0, 0, 1],
+    },
+    expected: "10H",
+    principle: "P1-DUCK",
+  },
+];
+
+const ALL = [...LEAD, ...FOLLOW, ...DISCARD, ...MOON];
 
 let rng: jest.Mock;
 beforeEach(() => {
@@ -584,6 +825,7 @@ describe.each([
   ["Leading", LEAD],
   ["Following", FOLLOW],
   ["Discarding", DISCARD],
+  ["Moon threat", MOON],
 ])("conservative CPU — %s (§2.4)", (_label, cases) => {
   it.each(cases.map((c) => [c.id, c] as const))("%s", (_id, c) => {
     const state = positionState(c.pos);
@@ -646,6 +888,77 @@ describe("conservative CPU — invariants", () => {
         "conservative"
       );
       expect(name(card)).toBe(c.expected);
+    }
+  });
+});
+
+describe("conservative CPU — moon threat judged from its own view (#4125)", () => {
+  const DECK = ["C", "D", "S", "H"].flatMap((suit) =>
+    ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"].map((r) => r + suit)
+  );
+  const seen = (p: Position): Set<string> =>
+    new Set([
+      ...p.hand.split(/\s+/),
+      ...(p.played ?? []).flatMap((t) => t.cards.split(/\s+/)),
+      ...(p.trick ?? []).map(([, c]) => c),
+    ]);
+
+  /** The position with the unseen cards dealt to the other seats, in `order`. */
+  function withOthers(p: Position, order: (cs: string[]) => string[]): HeartsState {
+    const base = positionState(p);
+    const held = seen(p);
+    const unseen = order(DECK.filter((c) => !held.has(c)));
+    const inTrick = new Set((p.trick ?? []).map(([seat]) => seat));
+    const playerHands = base.playerHands.map((h) => [...h]);
+    let i = 0;
+    for (const seat of [0, 1, 2, 3].filter((s) => s !== p.seat)) {
+      const n = 13 - (p.trickNumber - 1) - (inTrick.has(seat) ? 1 : 0);
+      playerHands[seat] = unseen.slice(i, i + n).map(card);
+      i += n;
+    }
+    expect(i).toBe(unseen.length);
+    return { ...base, playerHands };
+  }
+
+  const deals: [string, (cs: string[]) => string[]][] = [
+    ["in deck order", (cs) => cs],
+    ["reversed", (cs) => [...cs].reverse()],
+    ["interleaved", (cs) => [...cs.filter((_, i) => i % 2 === 0), ...cs.filter((_, i) => i % 2)]],
+  ];
+
+  it.each([
+    ["R43", R43_POS, "QD"],
+    ["R47", R47_POS, "2D"],
+    ["R51", R51_POS, "AD"],
+  ] as const)("%s: the same card whatever the other seats hold", (_id, pos, expected) => {
+    for (const [, order] of deals) {
+      const d = choosePlay(withOthers(pos, order), pos.seat);
+      expect(name(d.card)).toBe(expected);
+      expect(d.principle).toBe("P7-MOON-GUARD");
+    }
+  });
+
+  it("never counts itself as a threat: holding every point, it plays as usual", () => {
+    // R43 with the six points on the CPU's own seat: no threat, so it ducks.
+    const d = choosePlay(positionState({ ...R43_POS, points: [0, 0, 0, 6] }), R43_POS.seat);
+    expect(name(d.card)).toBe("3D");
+    expect(d.principle).toBe("P1-DUCK");
+  });
+
+  it("each CPU seat answers the same threat on its own", () => {
+    // Seat 3's bold run (R45), seen from seats 0, 1 and 2 in turn: each, alone
+    // in the trick after seat 3, takes it.
+    for (const seat of [0, 1, 2]) {
+      const pos: Position = {
+        seat,
+        trickNumber: 6,
+        hand: "KS 9S 4D 7S 10S 3H 3D 5H",
+        played: BOLD_PLAYED,
+        trick: [[3, "JS"]],
+      };
+      const d = choosePlay(positionState(pos), seat);
+      expect(name(d.card)).toBe("KS");
+      expect(d.principle).toBe("P7-MOON-GUARD");
     }
   });
 });
