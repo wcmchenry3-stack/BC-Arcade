@@ -207,7 +207,7 @@ function duck({ v, suit, w }: Follow): PlayDecision | undefined {
   if (losers.length === 0) return undefined;
   const s = watchStopper(v);
   const kept = s ? losers.filter((c) => !same(c, s)) : losers;
-  if (kept.length > 0 && kept.length < losers.length) {
+  if (s && kept.length > 0 && same(highest(losers)!, s)) {
     return pick(
       highest(kept)!,
       "P1-DUCK",
