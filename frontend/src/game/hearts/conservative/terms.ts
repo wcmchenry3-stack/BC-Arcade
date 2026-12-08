@@ -198,17 +198,6 @@ export function moonThreat(v: View): number | null {
 export const guardHeart = (v: View): Card | undefined =>
   highest(v.hand.filter((c) => c.suit === "hearts"));
 
-/**
- * Moon complete (whole-game report only): a threat by X, the CPU holds Q♠,
- * and X's points plus this trick's hearts make 13. P7 keeps Q♠ off every
- * trick X can take, so no step needs this case on its own.
- */
-export function moonComplete(v: View): number | null {
-  const x = moonThreat(v);
-  if (x === null || !holdsQueen(v)) return null;
-  return v.handScores[x]! + trickHearts(v) === 13 ? x : null;
-}
-
 /** X can overtake: X plays after the CPU in this trick and some out card of the led suit beats W. */
 export function canOvertake(v: View, x: number): boolean {
   const after = Array.from({ length: playersAfter(v) }, (_, i) => (v.seat + 1 + i) % 4);

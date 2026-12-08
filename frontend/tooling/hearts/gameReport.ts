@@ -44,13 +44,27 @@ import {
   BOLD_TRICKS,
   MOON_THREAT_POINTS,
   isSpadeHonour,
-  moonComplete,
+  holdsQueen,
   moonThreat,
+  trickHearts,
   viewOf,
   winning,
   xCanTake,
 } from "../../src/game/hearts/conservative/terms";
 import type { Card } from "../../src/game/hearts/types";
+
+type View = ReturnType<typeof viewOf>;
+
+/**
+ * Moon complete (report only): a threat by X, the CPU holds Q♠, and X's
+ * points plus this trick's hearts make 13. P7 keeps Q♠ off every trick X can
+ * take, so no play step needs this case on its own; the report counts it.
+ */
+function moonComplete(v: View): number | null {
+  const x = moonThreat(v);
+  if (x === null || !holdsQueen(v)) return null;
+  return v.handScores[x]! + trickHearts(v) === 13 ? x : null;
+}
 import {
   fieldMatchup,
   personaPolicy,
