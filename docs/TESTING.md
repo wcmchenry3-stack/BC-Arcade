@@ -747,14 +747,15 @@ low club, and it never noticed.
   wins, A♠/K♠ into a spade trick the queen can still drop on, leading Q♠ or
   A♠/K♠ while Q♠ is live, keeping Q♠ under A♠/K♠, not discarding a legal Q♠,
   keeping or passing Q♠/A♠/K♠ against the spade-protection rule (P5); during
-  a moon threat, spending the guard heart, or dropping Q♠ where it would
-  complete X's moon (P7).
+  a moon threat, putting Q♠ on a trick X can take, or discarding a heart onto
+  it while holding a pointless card (P7).
 - _Procedure_ checks require the chosen card to equal the card §2.4 names,
   computed by the checker's own small implementation of the procedure: the
   P3/P9 lead order (`lead.shed`, `lead.exit`), the P6 discard order
   (`discard.high-heart`, `discard.most-dangerous`), A♠-then-K♠ discards
   (P5), the highest loser / highest winner (P1 `follow.duck-highest`,
-  `follow.win-highest`), the P7 guard lead and take, and the P8 pass
+  `follow.win-highest`), the P7 lead to win, take, lowest card and
+  discards (feed nothing to X, feed Q♠ or a heart to anyone else), and the P8 pass
   (`pass.order`; the order of the three cards does not matter).
 
 All 24 checks (`CHECKS` in `principles.ts`; `principleRun.test.ts` fails if
@@ -764,24 +765,24 @@ a check is missing here):
 | --------------------------------- | --------- | ------------- | --------------------------------------------------------------------------------------------------------------- |
 | `lead.queen`                      | predicate | P5-QUEEN      | Led Q♠ while it had another legal card.                                                                         |
 | `lead.spade-honour`               | predicate | P5-QUEEN      | Led A♠ or K♠ while Q♠ was live and it had another legal card.                                                   |
-| `follow.moon-complete-queen`      | predicate | P7-MOON-GUARD | Dropped Q♠ under A♠/K♠ on a trick X could take when that completes X's moon.                                    |
+| `follow.moon-guard-queen`         | predicate | P7-MOON-GUARD | Q♠ played where it would not surely keep the trick from X (moon threat), holding another card.                  |
 | `follow.queen-under-honour`       | predicate | P5-QUEEN      | A♠/K♠ was winning a spade trick and it did not drop Q♠.                                                         |
 | `follow.free-trick`               | predicate | P2-FREE-TRICK | On a free trick (trick 1, or last seat with no points) it did not play its highest led-suit card other than Q♠. |
 | `follow.over-when-could-duck`     | predicate | P1-DUCK       | Played over the winning card while it held a led-suit card that would lose.                                     |
-| `follow.moon-guard-keep`          | predicate | P7-MOON-GUARD | Moon threat and X can still overtake, but it ducked with its guard heart while it had another loser.            |
 | `follow.queen-into-win`           | predicate | P5-QUEEN      | Played Q♠ into a trick it was winning while it held another legal card.                                         |
 | `follow.spade-honour-under-queen` | predicate | P5-QUEEN      | Won a spade trick with A♠/K♠ while Q♠ was out and could still drop on it, holding another spade.                |
-| `discard.moon-complete-queen`     | predicate | P7-MOON-GUARD | Discarded Q♠ onto a trick X could take when that completes X's moon.                                            |
+| `discard.moon-guard-point`        | predicate | P7-MOON-GUARD | Moon threat X can take the trick, and it discarded Q♠, or a heart while holding a pointless card.               |
 | `discard.queen`                   | predicate | P5-QUEEN      | Void, holding a legal Q♠, and discarded something else.                                                         |
-| `discard.moon-guard-keep`         | predicate | P7-MOON-GUARD | Moon threat, and it discarded its guard heart.                                                                  |
 | `pass.queen-spades`               | predicate | P5-QUEEN      | Kept Q♠/A♠/K♠ with spades unprotected, or passed one with spades protected (P5 inside P8).                      |
-| `lead.moon-guard`                 | procedure | P7-MOON-GUARD | Moon threat and its highest heart cannot be beaten, but it did not lead it.                                     |
+| `lead.moon-guard`                 | procedure | P7-MOON-GUARD | Moon threat, and it did not lead to win: G when legal, else the non-Q♠ card the fewest out cards beat.          |
 | `lead.shed`                       | procedure | P3-SHED       | Held a DANGEROUS non-heart but did not lead the most dangerous one.                                             |
 | `lead.exit`                       | procedure | P9-EXIT       | Nothing dangerous to lead, and it did not lead the card least likely to win.                                    |
-| `follow.moon-complete-cover`      | procedure | P7-MOON-GUARD | Kept Q♠ in the moon-complete case but did not play its highest other spade.                                     |
-| `follow.moon-guard-take`          | procedure | P7-MOON-GUARD | Moon threat, X winning a trick with points, and it could take it safely, but it did not.                        |
+| `follow.moon-guard-take`          | procedure | P7-MOON-GUARD | X can take the trick; it did not win with its highest non-Q♠ beater (else Q♠ if X cannot beat Q♠).              |
+| `follow.moon-guard-low`           | procedure | P7-MOON-GUARD | Moon threat X can take the trick and it cannot win it, but it did not play its lowest non-Q♠ card.              |
 | `follow.duck-highest`             | procedure | P1-DUCK       | Ducked, but not with the highest card that loses.                                                               |
 | `follow.win-highest`              | procedure | P1-DUCK       | Could not lose the trick, and did not win with its highest allowed card.                                        |
+| `discard.moon-guard-low`          | procedure | P7-MOON-GUARD | Moon threat X can take the trick, and it did not discard its lowest pointless card (else lowest heart).         |
+| `discard.moon-guard-feed`         | procedure | P7-MOON-GUARD | Moon threat X cannot take the trick, and it did not discard Q♠ (else its highest heart).                        |
 | `discard.spade-honour`            | procedure | P5-QUEEN      | Void, Q♠ live, and it did not discard A♠ (then K♠).                                                             |
 | `discard.high-heart`              | procedure | P6-DISCARD    | Did not discard its highest HIGH heart.                                                                         |
 | `discard.most-dangerous`          | procedure | P6-DISCARD    | Did not discard its most dangerous card.                                                                        |
@@ -894,49 +895,56 @@ and `moon_shot`. The **moon guard table** looks at the whole table, for
 hands where a non-conservative seat X is a moon threat, and answers _when_ the
 CPU notices and _whether it could then stop it_. A trigger fires at the first
 conservative play where it holds. Two triggers are compared on the same games
-(no CPU change): the CPU's own (P7's condition: X alone has taken points and
-holds 10 or more) and a hypothetical hearts trigger (one non-conservative
+(no CPU change): the CPU's own (P7's moon threat: X alone holds every point
+taken and 6 or more, or X has won every trick so far, 5 or more) and a
+hypothetical hearts trigger (one non-conservative
 seat holds every heart taken so far, at least 3, Q♠ or not). For each, the
 hands split by outcome (a non-conservative seat shot the moon, or it was
 stopped) and the table gives the share stopped (Wilson 95% interval), the
 mean and median trick of first recognition (the JSON and the moon-shooter
 histogram give every trick 1-13), and `can stop`: at first recognition, a
 conservative seat held a heart that no out card beats, so P7 had the means to
-stop the moon. `can stop` is an upper bound: holding the top heart does not guarantee P7 could lead or win with it. `stopped` means no non-conservative moon was shot; it may include hands another seat stopped, not only the CPU. (Shares such as "the CPU recognized the threat in every moon"
-or "P7 decided a play in none of them" are true by construction, because any
-moon crosses 10 points alone and any play P7 names wins a point trick, so
-they are not reported.) The JSON also holds `pointsPerHandAdvantage`
+stop the moon. `can stop` is an upper bound: holding the top heart does not guarantee P7 could lead or win with it. `stopped` means no non-conservative moon was shot; it may include hands another seat stopped, not only the CPU. (A share such as "the CPU recognized the threat in every moon" is true by
+construction, because any moon crosses 6 points alone, so it is not reported.) The JSON also holds `pointsPerHandAdvantage`
 with both operands (`conservative` and `opponent` `{num, den}`) and the paired
 difference with its CI. It also prints how often
 each principle decided a conservative play or pass card (flagging any that
 never fires, or decides more than 60% of the plays), and how many positions
-reach the moon-complete branches of §2.4 (follow step 1, discard step 1).
+reach the moon-complete case (a threat X, Q♠ in hand, X's points plus the
+trick's hearts make 13, X can take the trick), where P7 keeps Q♠ off the trick.
 
-**Sanity floor (the only pass/fail).** (1) Conservative's points per hand
+**Sanity floor (the only pass/fail).** Three rules. (1) Conservative's points per hand
 must be at least `SANITY_FLOOR_MARGIN` = **4.0** below random-legal's, on the
 same deals (paired by block; the **lower bound of the 95% CI** of the
 difference must reach the margin, so noise cannot pass it).
-Observed at the default size: 6.65 [6.58, 6.71] (conservative 1.79, random
-8.44 points per hand), so the floor sits at about 60% of the observed margin;
-a smoke run of 60 games observed about 6.9. (2) The conservative seats in the
+Observed at the default size: 6.56 [6.50, 6.62] (conservative 1.78, random
+8.34 points per hand), so the floor sits at about 60% of the observed margin;
+a smoke run of 60 games observed about 6.8. (2) The conservative seats in the
 `moon-shooter` matchup commit **0** principle violations (every decision is
-graded with the checker). A failure of (1) means the CPU no longer plays
-clearly better than chance: look at the principle fire table and the
-`random-legal` row first. A failure of (2) prints the first positions as
-rulebook YAML; fix it as under "Reading a failure" above.
+graded with the checker). (3) **Moon ceiling** (#4125): the conservative
+seats' `moon_allowed` in the `moon-shooter` matchup must not be clearly above
+`MOON_ALLOWED_CEILING` = **5%**: the **lower bound of its 95% CI** must not
+exceed it, so noise alone cannot fail a small run. Observed at the default
+size: 2.83% [2.54%, 3.11%] (the guard before #4125 allowed 19.9%); the 60-game
+smoke run observed 4.07% [1.89%, 6.26%], which shows that a smoke run cannot
+tell 3% from 5%, so the nightly 2,000-game run is the one that holds the CPU to
+the ceiling. A failure of (1) means the CPU no longer plays clearly better
+than chance: look at the principle fire table and the `random-legal` row
+first. A failure of (2) prints the first positions as rulebook YAML; fix it as
+under "Reading a failure" above. A failure of (3) means the moon guard (P7,
+docs/hearts/CONSERVATIVE_AI.md) no longer stops the always-shoot bot: look at
+the moon guard table, and at when the trigger first fires in moon hands.
 
 **Reading the numbers (default run, moon-shooter matchup).** One hand in
-five is a moon (2,724). The CPU's trigger first fires at trick 5.7 on average
-(median 5) in hands that end in a moon and at 4.8 (median 4) in hands that are
-stopped; 75.7% of the hands where it fired end without a moon [74.9%, 76.5%].
-At first recognition a conservative seat held an unbeatable heart in 14.5% of
-the moon hands but 70.6% of the stopped ones: moons mostly happen where P7
-lacked the means by the time it noticed. The hypothetical hearts trigger fires
-_later_ (mean trick 7.3 in moon hands, 7.1 in stopped hands) and in fewer
-hands (5,755 vs 11,197), because it needs three hearts held by one seat while
-the CPU's trigger also fires on Q♠ plus a few points; it would not give P7
-more time in this bot's hands. That is for the owner decision (#3196), not a
-bug in the report.
+35 is a moon (321 of 9,737 hands where the trigger fired; 19.9% of
+conservative hands allowed a moon before #4125). The CPU's trigger first fires
+at trick 6.9 on average (median 7) in hands that end in a moon and at 4.8
+(median 5) in hands that are stopped; 96.7% of the hands where it fired end
+without a moon [96.3%, 97.0%]. At first recognition a conservative seat held
+an unbeatable heart in 10.0% of the moon hands but 58.3% of the stopped ones:
+the moons left are mostly hands where the bot runs late with every high card.
+The hypothetical hearts trigger fires later (mean trick 7.4 in moon hands,
+6.8 in stopped hands) and in fewer hands (3,036 vs 9,737).
 
 `--games` is capped at 10,000 (exit 2 above it).
 

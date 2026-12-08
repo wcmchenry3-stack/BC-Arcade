@@ -567,7 +567,7 @@ def test_the_costliest_game_with_every_part_the_app_can_make_stays_under_the_40k
 def test_a_real_game_costs_about_ten_kb_stored() -> None:
     games = _games()
     six = [event_bytes(e["data"]) for e in games["six_hands"]]
-    assert (len(six), sum(six)) == (12, 5_392)  # the figures in the cap comment
+    assert (len(six), sum(six)) == (12, 5_407)  # the figures in the cap comment
     for game in games.values():
         assert sum(event_bytes(e["data"]) for e in game) < 40 * 1024 / 4
 
