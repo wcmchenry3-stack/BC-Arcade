@@ -153,6 +153,16 @@
   ],
   "accepted_changes": [
     {
+      "path": "backend/tests/fixtures/hearts_replay_v1.json",
+      "sha256": "ea3e212d2d14083e20ee96cc7d93f874fd5426894fe60ffc58fa49b71efa4f7c",
+      "reason": "Conservative CPU moon defense (#4125) changes which cards the AI chooses, so the seeded sample games differ. Hearts replay rebuilds a game from the recorded cards and never re-runs the AI (replay.ts does not call the CPU), so stored games replay unchanged; engine rules untouched."
+    },
+    {
+      "path": "frontend/src/game/hearts/__tests__/replay.fixture.test.ts",
+      "sha256": "237b0bc547e0b235aeb024ce014db2b3a96865396e382506592e6fe6c1a915aa",
+      "reason": "Conservative CPU moon defense (#4125) changes which cards the AI chooses, so the seeded sample games differ. Hearts replay rebuilds a game from the recorded cards and never re-runs the AI (replay.ts does not call the CPU), so stored games replay unchanged; engine rules untouched. The six-hand sample game moves from seed 37 to seed 269 because seed 37 now plays 7 hands."
+    },
+    {
       "path": "backend/tests/fixtures/cascade_replay_v1.json",
       "sha256": "8de89a1da1a8bb929f075d024a60a5cdb1a98d19cdca13da8110c21dc9a32015",
       "reason": "12-tier ladder (#3960); hidden game, no production replays (verified 0 rows 2026-11-21, #3974)"

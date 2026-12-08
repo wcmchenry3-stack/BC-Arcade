@@ -765,7 +765,7 @@ a check is missing here):
 | --------------------------------- | --------- | ------------- | --------------------------------------------------------------------------------------------------------------- |
 | `lead.queen`                      | predicate | P5-QUEEN      | Led Q♠ while it had another legal card.                                                                         |
 | `lead.spade-honour`               | predicate | P5-QUEEN      | Led A♠ or K♠ while Q♠ was live and it had another legal card.                                                   |
-| `follow.moon-guard-queen`         | predicate | P7-MOON-GUARD | Moon threat X can take the trick and could still beat Q♠, and it played Q♠ holding another card.                |
+| `follow.moon-guard-queen`         | predicate | P7-MOON-GUARD | Q♠ played where it would not surely keep the trick from X (moon threat), holding another card.                  |
 | `follow.queen-under-honour`       | predicate | P5-QUEEN      | A♠/K♠ was winning a spade trick and it did not drop Q♠.                                                         |
 | `follow.free-trick`               | predicate | P2-FREE-TRICK | On a free trick (trick 1, or last seat with no points) it did not play its highest led-suit card other than Q♠. |
 | `follow.over-when-could-duck`     | predicate | P1-DUCK       | Played over the winning card while it held a led-suit card that would lose.                                     |

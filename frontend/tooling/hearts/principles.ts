@@ -155,7 +155,7 @@ export const CHECKS = {
     kind: "predicate",
     principle: "P7-MOON-GUARD",
     description:
-      "Played Q♠ on a trick the moon threat X can take, where X could still beat it, holding another led-suit card.",
+      "Moon threat X can take the trick, and it played Q♠ where it would not surely keep the trick from X, holding another led-suit card.",
   },
   "follow.moon-guard-take": {
     kind: "procedure",

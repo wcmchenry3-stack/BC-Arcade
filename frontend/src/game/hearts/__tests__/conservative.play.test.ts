@@ -694,6 +694,27 @@ const MOON: Case[] = [
     principle: "P7-MOON-GUARD",
   },
   {
+    id: "step 1a P7: K♠ still out, but X has already played, so Q♠ takes X's J♠ (R54)",
+    pos: {
+      seat: 2,
+      trickNumber: 7,
+      hand: "QS 3S 7D 8D 9D 10D JD",
+      played: [
+        { lead: 0, cards: "2C AC 3C 4C" },
+        { lead: 1, cards: "AS 2S 4S 2D" },
+        { lead: 1, cards: "KC 2H 5C 6C" },
+        { lead: 1, cards: "QC 3H 7C 8C" },
+        { lead: 1, cards: "JC 4H 9C 10C" },
+        { lead: 1, cards: "AH 5D 5H 6H" },
+      ],
+      trick: [[1, "JS"]],
+      heartsBroken: true,
+      points: [0, 6, 0, 0],
+    },
+    expected: "QS",
+    principle: "P7-MOON-GUARD",
+  },
+  {
     id: "step 1a P7: X still to play, but A♠ and K♠ are played, so Q♠ takes the trick",
     pos: QUEEN_TAKE("AS 2S 4S KS", [[3, "10S"]], 0),
     expected: "QS",
