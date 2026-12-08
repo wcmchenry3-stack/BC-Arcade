@@ -161,8 +161,6 @@ export function trickPoints(v: View): number {
     0
   );
 }
-export const trickHearts = (v: View): number =>
-  v.trick.filter((t) => t.card.suit === "hearts").length;
 
 /** Players still to play after the CPU (0 = it plays last). */
 export const playersAfter = (v: View): number => 3 - v.trick.length;
