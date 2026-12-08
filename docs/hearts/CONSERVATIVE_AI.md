@@ -1121,6 +1121,50 @@ principle: P7-MOON-GUARD
 reason: "Seat 1 holds every point (6) and led the jack of spades. The ace and king of spades are played, so nothing can beat the queen: the CPU takes the trick with it. 13 points on the CPU cost less than a moon, which would cost it 26."
 ```
 
+```yaml
+id: R54
+decision: follow
+seat: 2
+trick_number: 7
+hand: [QS, 3S, 7D, 8D, 9D, 10D, JD]
+played:
+  - { lead: 0, cards: [2C, AC, 3C, 4C] }
+  - { lead: 1, cards: [AS, 2S, 4S, 2D] }
+  - { lead: 1, cards: [KC, 2H, 5C, 6C] }
+  - { lead: 1, cards: [QC, 3H, 7C, 8C] }
+  - { lead: 1, cards: [JC, 4H, 9C, 10C] }
+  - { lead: 1, cards: [AH, 5D, 5H, 6H] }
+trick: [{ seat: 1, card: JS }]
+hearts_broken: true
+queen_played: false
+points: [0, 6, 0, 0]
+expected: [QS]
+principle: P7-MOON-GUARD
+reason: "R53 with the king of spades still out. Seat 1 holds every point (6) and has already played its jack, so it cannot overtake the queen: the CPU takes the trick with it. If someone else beats the queen with the king, they take the points, which stops the moon just as well."
+```
+
+```yaml
+id: R55
+decision: follow
+seat: 2
+trick_number: 7
+hand: [QS, JS, 3S, 7D, 8D, 9D, 10D]
+played:
+  - { lead: 0, cards: [2C, AC, 3C, 4C] }
+  - { lead: 1, cards: [AS, 2S, 4S, KS] }
+  - { lead: 1, cards: [KC, 2H, 5C, 6C] }
+  - { lead: 1, cards: [QC, 3H, 7C, 8C] }
+  - { lead: 1, cards: [JC, 4H, 9C, 10C] }
+  - { lead: 1, cards: [AH, 5D, 5H, 6H] }
+trick: [{ seat: 1, card: 10S }]
+hearts_broken: true
+queen_played: false
+points: [0, 6, 0, 0]
+expected: [JS]
+principle: P7-MOON-GUARD
+reason: "Seat 1 holds every point (6) and led the 10 of spades. The jack beats it, so the CPU takes the trick with the jack and keeps the queen: Q♠ is only for a trick nothing else can win."
+```
+
 ### Passing
 
 ```yaml
