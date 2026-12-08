@@ -53,7 +53,10 @@
     // Loaded with a lazy `require("./oracleTable.generated")` in oracle.ts and
     // written by tools/generators/build-yacht-oracle.ts; knip does not follow
     // the lazy require.
-    "src/game/yacht/oracle/oracleTable.generated.ts"
+    "src/game/yacht/oracle/oracleTable.generated.ts",
+    // Same for Expert's win-chance tables: lazy `require` in winChance.ts,
+    // written by tools/generators/build-yacht-win-table.ts (#4126).
+    "src/game/yacht/oracle/winTable.generated.ts"
   ],
   "ignoreIssues": {
     // Consumed through the `mockScreenDeps()` global (jest.setup.ts does

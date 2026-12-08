@@ -32,17 +32,19 @@ export const ORACLE_TABLE_SCALE = 100;
 const MAX_STORED = 0xffff;
 
 /**
- * Encode a value-to-go table (build-time only).
+ * Encode a stream of Uint16 values with the delta + zigzag + byte-plane
+ * transform above, then zlib level 9 and base64. Shared by the EV table and
+ * the win-chance tables (#4126, `winTableCodec.ts`).
  * @internal Exported for tests and offline tooling only; no production caller (knip --production, #3126).
  */
-export function encodeOracleTable(values: ArrayLike<number>): string {
+export function encodeUint16Stream(values: ArrayLike<number>): string {
   const n = values.length;
   const planes = new Uint8Array(n * 2);
   let prev = 0;
   for (let i = 0; i < n; i++) {
-    const stored = Math.round(values[i]! * ORACLE_TABLE_SCALE);
-    if (!(stored >= 0 && stored <= MAX_STORED)) {
-      throw new Error(`encodeOracleTable: value ${values[i]} at ${i} is out of Uint16 range`);
+    const stored = values[i]!;
+    if (!(Number.isInteger(stored) && stored >= 0 && stored <= MAX_STORED)) {
+      throw new Error(`encodeUint16Stream: value ${stored} at ${i} is out of Uint16 range`);
     }
     // Signed 16-bit delta, then zigzag into 0..0xffff.
     const delta = (((stored - prev) & 0xffff) << 16) >> 16;
@@ -54,19 +56,43 @@ export function encodeOracleTable(values: ArrayLike<number>): string {
   return bytesToBase64(zlibSync(planes, { level: 9 }));
 }
 
-/** Decode a table produced by `encodeOracleTable`. */
-export function decodeOracleTable(base64: string, length: number): Float32Array {
+/** Decode a stream produced by `encodeUint16Stream`. */
+export function decodeUint16Stream(base64: string, length: number): Uint16Array {
   const planes = unzlibSync(base64ToBytes(base64));
   if (planes.length !== length * 2) {
-    throw new Error(`decodeOracleTable: expected ${length * 2} bytes, got ${planes.length}`);
+    throw new Error(`decodeUint16Stream: expected ${length * 2} bytes, got ${planes.length}`);
   }
-  const out = new Float32Array(length);
+  const out = new Uint16Array(length);
   let prev = 0;
   for (let i = 0; i < length; i++) {
     const zig = planes[i]! | (planes[length + i]! << 8);
     const delta = (zig >>> 1) ^ -(zig & 1);
     prev = (prev + delta) & 0xffff;
-    out[i] = prev / ORACLE_TABLE_SCALE;
+    out[i] = prev;
   }
+  return out;
+}
+
+/**
+ * Encode a value-to-go table (build-time only).
+ * @internal Exported for tests and offline tooling only; no production caller (knip --production, #3126).
+ */
+export function encodeOracleTable(values: ArrayLike<number>): string {
+  const stored = new Uint16Array(values.length);
+  for (let i = 0; i < values.length; i++) {
+    const v = Math.round(values[i]! * ORACLE_TABLE_SCALE);
+    if (!(v >= 0 && v <= MAX_STORED)) {
+      throw new Error(`encodeOracleTable: value ${values[i]} at ${i} is out of Uint16 range`);
+    }
+    stored[i] = v;
+  }
+  return encodeUint16Stream(stored);
+}
+
+/** Decode a table produced by `encodeOracleTable`. */
+export function decodeOracleTable(base64: string, length: number): Float32Array {
+  const stored = decodeUint16Stream(base64, length);
+  const out = new Float32Array(length);
+  for (let i = 0; i < length; i++) out[i] = stored[i]! / ORACLE_TABLE_SCALE;
   return out;
 }
