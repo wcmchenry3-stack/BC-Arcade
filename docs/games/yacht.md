@@ -230,6 +230,18 @@ The current calibration gate has measured approximate mean scores in these range
 
 The simulation system uses paired/mirrored dice and order-swap controls, and the nightly gate checks both score calibration and per-decision regret against the oracle.
 
+#### Live play vs the oracle (`tools/sim/yacht-live-regret.ts`, #4127)
+
+The computer's recorded decisions in real games, replayed through the engine and graded against the exact oracle (λ = 1). Command and export: [`TESTING.md`, Simulators](../TESTING.md).
+
+| Difficulty | Games graded | Holds n | Mean hold loss (predicted by the tier's softmax) | Categories n | Mean category loss (predicted) | Above maxLoss |
+| ---------- | ------------ | ------- | ------------------------------------------------ | ------------ | ------------------------------ | ------------- |
+| Hard       | 63           | 1,551   | 0.206 (0.191)                                    | 786          | 0.012 (0.016)                  | 0 (max 3)     |
+| Medium     | pending      | -       | -                                                | -            | -                              | -             |
+| Easy       | pending      | -       | -                                                | -            | -                              | -             |
+
+Hard only, from the owner's dev games (65 recorded, 2 skipped: one resumed mid-game, one whose rounds do not start at 1). Live play matches what Hard's softmax predicts, and no decision broke the 3-point cap. Easy and Medium are pending: they need recorded dev games against those difficulties.
+
 The old documentation describing fixed 25%/10% random-error rates or three independently tuned brains is obsolete.
 
 ## Game/session lifecycle
