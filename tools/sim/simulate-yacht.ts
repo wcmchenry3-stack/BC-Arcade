@@ -13,7 +13,8 @@
  *   npx --prefix frontend tsx tools/sim/simulate-yacht.ts --a easy --b easy --json out.json   # raw per-game records
  *
  * Flags:
- *   --a, --b      easy | medium | hard (ad-hoc mode; default hard vs medium)
+ *   --a, --b      easy | medium | hard | expert | hard-t0 (ad-hoc mode; default
+ *                 hard vs medium; hard-t0 is Hard with no slips, #4126)
  *   --blocks N    four-game blocks to play (ad-hoc default 250 = 1,000 games)
  *   --games N     games instead of blocks (rounded up to a multiple of 4)
  *   --mode M      paired (default) | independent
@@ -29,7 +30,8 @@
 
 import { writeFileSync } from "node:fs";
 import {
-  difficultyPolicy,
+  playerPolicy,
+  type SimPlayer,
   runMatchup,
   type DiceMode,
   type MatchupRun,
@@ -76,15 +78,17 @@ function intFlag(name: string): number | undefined {
   return n;
 }
 
-function difficultyFlag(name: string, fallback: AiDifficulty): AiDifficulty {
+const PLAYERS: readonly SimPlayer[] = [...AI_DIFFICULTIES, "hard-t0"];
+
+function difficultyFlag(name: string, fallback: AiDifficulty): SimPlayer {
   const raw = flag(name) ?? fallback;
-  if (!(AI_DIFFICULTIES as readonly string[]).includes(raw)) {
+  if (!(PLAYERS as readonly string[]).includes(raw)) {
     console.error(
-      `${name} must be one of ${AI_DIFFICULTIES.join(", ")} (got "${raw}")`,
+      `${name} must be one of ${PLAYERS.join(", ")} (got "${raw}")`,
     );
     process.exit(2);
   }
-  return raw as AiDifficulty;
+  return raw as SimPlayer;
 }
 
 const mode = (flag("--mode") ?? "paired") as DiceMode;
@@ -138,8 +142,8 @@ if (process.argv.includes("--gate")) {
     const blocks = games ? Math.ceil(games / 4) : (blocksFlag ?? gateBlocks(m));
     const run = timed(m.id, () =>
       runMatchup({
-        a: difficultyPolicy(m.a),
-        b: difficultyPolicy(m.b),
+        a: playerPolicy(m.a),
+        b: playerPolicy(m.b),
         blocks,
         mode,
         seed: m.seed,
@@ -169,8 +173,8 @@ const blocks = games ? Math.ceil(games / 4) : (blocksFlag ?? 250);
 const seed = intFlag("--seed") ?? 1;
 const run = timed(`${a} vs ${b}`, () =>
   runMatchup({
-    a: difficultyPolicy(a),
-    b: difficultyPolicy(b),
+    a: playerPolicy(a),
+    b: playerPolicy(b),
     blocks,
     mode,
     seed,

@@ -37,19 +37,48 @@ import { deriveSeed, turnDiceTable, turnNoiseStream } from "./streams";
 
 export type DiceMode = "paired" | "independent";
 
-/** A player strategy. Built-in difficulties come from `difficultyPolicy`. */
+/**
+ * A player strategy. Built-in difficulties come from `difficultyPolicy`.
+ * Both calls see the opponent's current scorecard (Expert plays to beat it,
+ * #4126); `category` also gets its total and round for older policies.
+ */
 export interface SimPolicy {
   readonly label: string;
-  hold(state: GameState): boolean[];
-  category(state: GameState, opponentScore: number, opponentRound: number): Category;
+  hold(state: GameState, opponent: GameState): boolean[];
+  category(
+    state: GameState,
+    opponentScore: number,
+    opponentRound: number,
+    opponent: GameState
+  ): Category;
 }
 
 export function difficultyPolicy(difficulty: AiDifficulty): SimPolicy {
   return {
     label: difficulty,
-    hold: (state) => holdStrategy(state, difficulty),
-    category: (state) => scoreStrategy(state, difficulty),
+    hold: (state, opponent) => holdStrategy(state, difficulty, opponent),
+    category: (state, _score, _round, opponent) => scoreStrategy(state, difficulty, opponent),
   };
+}
+
+/**
+ * Hard with no slips (temperature 0) and no win-awareness: the baseline that
+ * isolates what Expert's win chance adds (#4126). Expert with no opponent
+ * plays exactly this.
+ */
+export function hardNoSlipsPolicy(): SimPolicy {
+  return {
+    label: "hard-t0",
+    hold: (state) => holdStrategy(state, "expert", null),
+    category: (state) => scoreStrategy(state, "expert", null),
+  };
+}
+
+/** A gate or CLI player: a difficulty, or `hard-t0` (Hard with no slips). */
+export type SimPlayer = AiDifficulty | "hard-t0";
+
+export function playerPolicy(player: SimPlayer): SimPolicy {
+  return player === "hard-t0" ? hardNoSlipsPolicy() : difficultyPolicy(player);
 }
 
 /** One player's final scorecard. */
@@ -118,13 +147,13 @@ function playTurn(
   let s = roll(state, NO_HOLDS, { dice: table[0]! });
   diceLog?.push([...s.dice]);
   while (s.rolls_used < 3) {
-    const holds = seat.policy.hold(s);
+    const holds = seat.policy.hold(s, opponent);
     // Keeping every die ends the turn early, as in the live AI loop.
     if (holds.every((h) => h)) break;
     s = roll(s, holds, { dice: table[s.rolls_used]! });
     diceLog?.push([...s.dice]);
   }
-  const category = seat.policy.category(s, opponent.total_score, opponent.round);
+  const category = seat.policy.category(s, opponent.total_score, opponent.round, opponent);
   fills.push(category);
   return score(s, category);
 }

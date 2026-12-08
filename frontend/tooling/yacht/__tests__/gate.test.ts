@@ -78,6 +78,23 @@ describe("checkBand", () => {
     expect(checkBand({ ...base, strictMin: true }, reports).status).toBe("fail");
   });
 
+  it("with ciLowAbove, fails a positive mean whose CI still reaches the bound (#4126)", () => {
+    const base: Band = {
+      id: "m2-real",
+      description: "",
+      matchups: ["m2"],
+      metric: winRate("m2"),
+      min: 0.45,
+      ciLowAbove: 0.45,
+      percent: true,
+    };
+    // m2 is 50% [47%, 53%].
+    expect(checkBand(base, reports).status).toBe("pass");
+    const r = checkBand({ ...base, ciLowAbove: 0.48 }, reports);
+    expect(r.status).toBe("fail");
+    expect(r.message).toContain("CI low > 48.0%");
+  });
+
   it("skips a band whose matchups weren't run", () => {
     const band: Band = {
       id: "needs-m3",
@@ -132,6 +149,16 @@ describe("gate definition", () => {
     const bandIds = GATE_BANDS.map((b) => b.id);
     expect(new Set(bandIds).size).toBe(bandIds.length);
     for (const b of GATE_BANDS) expect(b.min !== undefined || b.max !== undefined).toBe(true);
+  });
+
+  it("gates Expert against shipped Hard and against Hard with no slips (#4126 ACs)", () => {
+    const vsHard = GATE_MATCHUPS.find((m) => m.id === "expert-vs-hard")!;
+    const vsT0 = GATE_MATCHUPS.find((m) => m.id === "expert-vs-hard-t0")!;
+    expect([vsHard.a, vsHard.b, vsHard.games]).toEqual(["expert", "hard", 2000]);
+    expect([vsT0.a, vsT0.b, vsT0.games]).toEqual(["expert", "hard-t0", 4000]);
+    const band = (id: string) => GATE_BANDS.find((b) => b.id === id)!;
+    expect(band("expert-vs-hard:win-rate").min).toBe(0.515);
+    expect(band("expert-vs-hard-t0:win-rate").ciLowAbove).toBe(0.5);
   });
 
   it("matches the workflow's job matrix", () => {
