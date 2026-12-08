@@ -1324,7 +1324,6 @@ Sudoku, Sort (Resume), Daily Word (Done today), and Best for Yacht, 2048, Solita
 **Not listed:** the hidden games (their storage is never imported or read, so a store bundle holds
 none of it); Sudoku and Sort show no best (one per mode and difficulty, one per level). The reads are silent and write-free: a save or best that cannot be read, parsed or checked reads as no status and is left as stored (no removal, no Sentry event, and an older-format best is not moved in: the best comes from `peekBests`, not `getBest`). They run on mount, on Home's `focus` and when the app returns to the foreground, so "Done today" is derived again against the current date (with Home open and the app in the foreground across midnight, it stays until the next focus or foreground; there is no timer). Keys read: `docs/DATA-INVENTORY.md` §3.
 
-
 ### 10.8 How the free/premium split is decided
 
 The split is **criteria-driven, not quota-driven.** The original 6/6 was an
@@ -1624,7 +1623,7 @@ At the architecture level, the important boundaries are:
 
 ## 13. Yacht computer opponent
 
-Since #2246 (architecture decision #2269, epic #2283) all three Yacht difficulties are **one optimal engine, handicapped**. There is no separate "medium brain". The engine is the solved-game oracle (`frontend/src/game/yacht/oracle/`, [research/YACHT_ORACLE.md](research/YACHT_ORACLE.md)); `frontend/src/game/yacht/ai.ts` reads it for every decision.
+Since #2246 (architecture decision #2269, epic #2283) the Yacht difficulties are **one optimal engine, handicapped**; Expert (#4126) is the same engine unhandicapped and win-aware late in the game. There is no separate "medium brain". The engine is the solved-game oracle (`frontend/src/game/yacht/oracle/`, [research/YACHT_ORACLE.md](research/YACHT_ORACLE.md)); `frontend/src/game/yacht/ai.ts` reads it for every decision.
 
 Each tier values a move as **points banked now + λ × the optimal expected points still to come**, then picks among near-best options with a capped softmax:
 
@@ -1633,15 +1632,17 @@ Each tier values a move as **points banked now + λ × the optimal expected poin
 | Easy   | 0 (greedy)  | 3             | 10         | ~162       | ~1%              |
 | Medium | 0.4         | 1             | 5          | ~212–216   | ~13–17%          |
 | Hard   | 1 (optimal) | 0.5           | 3          | ~245–252   | ~63–67%          |
+| Expert | 1 (optimal) | 0             | 0          | ~252       | not gated        |
 
 - **Foresight** is the structural dial. λ = 0 grabs the biggest score on the table and never plans for the bonus, which reads as a real beginner. λ = 1 is perfect play. With noise off the tiers still differ.
 - **Temperature** adds plausible slips: options are weighted by exp(−loss / T), so small misjudgements happen and big ones are rare.
 - **The loss cap** stops outright blunders: nothing more than Δ points below the tier's best is ever picked. Holds whose best outcome can't beat banking the roll are excluded too, so no tier rerolls a made yacht or large straight.
-- The tiers ignore the opponent's score (the old Hard adversarial layer was retired), so turn order can't affect their strength.
+- Easy to Hard ignore the opponent's score (the old Hard adversarial layer was retired), so turn order can't affect their strength.
+- **Expert** (#4126) plays Hard with no slips in rounds 1–8. From round 9, once both scorecards have at most 5 open boxes (or the opponent has finished), it picks the hold or category with the best **chance of winning**, `P(my total + banked + X > their total + Y)`, using expected points only to break ties. X and Y, each player's points still to come under expected-score play, come from `oracle/winTable.generated.ts`: exact distributions for 2 or fewer open boxes, a standard deviation (normal approximation) for 3–5. `winChance.ts` holds the maths; `ai.ts` the `expertTurn` that uses it. The hook gets the opponent's state from `GameScreen`. It beats Hard in ~53% of games and Hard with no slips in ~52% ([games/yacht.md](games/yacht.md#expert-playing-to-win-4126)).
 
 Head to head, Hard beats Easy ~92% and Medium ~72% of the time. The nightly calibration gate (`frontend/tooling/yacht/gate.ts`, `.github/workflows/yacht-sim-gate.yml`) guards these numbers, and the regret gate checks each tier's per-decision quality against the oracle ([TESTING.md](TESTING.md)).
 
-**Runtime.** The table ships compressed (~0.6 MB of JS) and decodes on first use (~0.3 s on a dev machine; slower on-device). `GameScreen` calls `preloadOracleTable()` when a VS game's difficulty is set, so the first AI turn doesn't pay for it. After that a decision is a few milliseconds.
+**Runtime.** The table ships compressed (~0.6 MB of JS) and decodes on first use (~0.3 s on a dev machine; slower on-device). `GameScreen` calls `preloadOracleTable()` when a VS game's difficulty is set, so the first AI turn doesn't pay for it. After that a decision is a few milliseconds. Expert's win tables (~170 KB of JS) decode the same way, in ~55 ms on a dev machine, when the hook starts an Expert game (`preloadWinTables()`); an Expert turn costs about what a Hard one does.
 
 ## 14. Result, leaderboard and stats screens
 
