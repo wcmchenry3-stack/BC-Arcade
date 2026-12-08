@@ -4,19 +4,19 @@ The owner played Yacht (vs the computer, Hard) and Hearts (Conservative) in the 
 
 ## Summary
 
-| Game  | Verdict                                                                                                                                                                                                                                                                                                                                                                                         |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Yacht | **Plays as designed, near-perfect on its own terms.** Every hold and category choice was checked against the exact oracle: Hard gives up about 5 points a game to perfect play, all of it inside its designed 3-point "plausible slip" allowance, and no decision broke it. It scores the upper bonus, Joker and Yacht bonus correctly. Its one strategic gap: it maximises its own expected score and never looks at yours, so late in a game it sometimes picks the higher-scoring option over the one that wins more often (about **+2 percentage points of win chance per game** left on the table). |
-| Hearts | **A serious hole: the moon.** You shot the moon in **15 of 38 hands (39 %)** and won all 5 finished games. Re-running the CPU on every one of its 1,578 decisions reproduces every card exactly, so this is the rulebook, not a bug. A simple always-shoot bot succeeds **20 %** of the time against three Conservatives versus **2.7 %** against the legacy personas. Otherwise Conservative is strong (it beats the legacy table 55 % of games to a fair 25 %). |
+| Game   | Verdict                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Yacht  | **Plays as designed, near-perfect on its own terms.** Every hold and category choice was checked against the exact oracle: Hard gives up about 5 points a game to perfect play, all of it inside its designed 3-point "plausible slip" allowance, and no decision broke it. It scores the upper bonus, Joker and Yacht bonus correctly. Its one strategic gap: it maximises its own expected score and never looks at yours, so late in a game it sometimes picks the higher-scoring option over the one that wins more often (about **+2 percentage points of win chance per game** left on the table). |
+| Hearts | **A serious hole: the moon.** You shot the moon in **15 of 38 hands (39 %)** and won all 5 finished games. Re-running the CPU on every one of its 1,578 decisions reproduces every card exactly, so this is the rulebook, not a bug. A simple always-shoot bot succeeds **20 %** of the time against three Conservatives versus **2.7 %** against the legacy personas. Otherwise Conservative is strong (it beats the legacy table 55 % of games to a fair 25 %).                                                                                                                                        |
 
 ## Data
 
 Dev database (Supabase branch `dev`), every game with replay events (the dev sample rate is 100 %):
 
-| Game   | Games with replays                                     | Used                                                                                                                                          |
-| ------ | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Yacht  | 193, all vs-computer Hard, 7 Nov – 5 Dec               | All 193 for the computer's recorded category EVs and the score stats; the first 65 (64 usable, ~1,550 hold and 790 category decisions) replayed in full |
-| Hearts | 7 (5 finished, 2 abandoned), all Conservative, 9–28 Nov | All 38 fully recorded hands                                                                                                                    |
+| Game   | Games with replays                                      | Used                                                                                                                                                    |
+| ------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Yacht  | 193, all vs-computer Hard, 7 Nov – 5 Dec                | All 193 for the computer's recorded category EVs and the score stats; the first 65 (64 usable, ~1,550 hold and 790 category decisions) replayed in full |
+| Hearts | 7 (5 finished, 2 abandoned), all Conservative, 9–28 Nov | All 38 fully recorded hands                                                                                                                             |
 
 Yacht game 22 was resumed mid-game with its first 10 rounds missing; it is excluded (its rebuilt scorecards are wrong, and it was the source of every apparent "loss above 3 points").
 
@@ -32,11 +32,11 @@ Yacht game 22 was resumed mid-game with its first 10 rounds missing; it is exclu
 
 EV-loss = points of expected final score given up against the optimal choice.
 
-| Decisions (computer, Hard)    |     n | Mean EV-loss | What Hard's softmax should give | Optimal | ≤ 1 pt | 1–3 pt | > 3 pt | Worst |
-| ----------------------------- | ----: | -----------: | ------------------------------: | ------: | -----: | -----: | -----: | ----: |
-| Holds (after roll 1 or 2)     | 1,551 |         0.21 |                            0.19 |    79 % |   12 % |    9 % |      0 |  2.98 |
-| Category choices (64 games)   |   787 |        0.012 |                           0.016 |    98 % |  1.4 % |  0.4 % |      0 |  1.58 |
-| Category choices (all 193, recorded `ev`) | 2,401 | 0.014 | — | 98 % | 1.6 % | 0.5 % | 0 | 2.40 |
+| Decisions (computer, Hard)                |     n | Mean EV-loss | What Hard's softmax should give | Optimal | ≤ 1 pt | 1–3 pt | > 3 pt | Worst |
+| ----------------------------------------- | ----: | -----------: | ------------------------------: | ------: | -----: | -----: | -----: | ----: |
+| Holds (after roll 1 or 2)                 | 1,551 |         0.21 |                            0.19 |    79 % |   12 % |    9 % |      0 |  2.98 |
+| Category choices (64 games)               |   787 |        0.012 |                           0.016 |    98 % |  1.4 % |  0.4 % |      0 |  1.58 |
+| Category choices (all 193, recorded `ev`) | 2,401 |        0.014 |                               — |    98 % |  1.6 % |  0.5 % |      0 |  2.40 |
 
 - **Total ≈ 5.2 points a game** below perfect play (5.0 from holds, 0.15 from categories), which matches the simulator's Hard ≈ 249–251 vs optimal ≈ 254.5.
 - **Live play matches the design.** The observed loss (0.21 a hold) is what the Hard softmax predicts for those exact positions (0.19). There is no extra error from the app (the live game hook, the replay, or the scorecard state).
@@ -47,11 +47,11 @@ EV-loss = points of expected final score given up against the optimal choice.
 
 The oracle's state is the full scorecard: which boxes are open, the upper subtotal (capped at 63), and whether Yacht was scored 50, scratched or open. So the upper bonus, Yacht bonus and Joker priorities are part of every valuation. They are not bolted on.
 
-| Rate (computer)      | Live (193 games) |  Simulated Hard (800) |
-| -------------------- | ---------------: | --------------------: |
-| Mean score           |     243.4 (sd 48) |          250.9 (sd 60) |
-| Upper bonus          |           60.4 % |                64.6 % |
-| Yacht (50) scored    |           28.0 % |                31.3 % |
+| Rate (computer)   | Live (193 games) | Simulated Hard (800) |
+| ----------------- | ---------------: | -------------------: |
+| Mean score        |    243.4 (sd 48) |        250.9 (sd 60) |
+| Upper bonus       |           60.4 % |               64.6 % |
+| Yacht (50) scored |           28.0 % |               31.3 % |
 
 The live numbers sit within about 2 standard errors of the simulation. With decision quality matching the design exactly, the difference is dice luck, not play.
 
@@ -61,10 +61,10 @@ The computer maximises its _own expected score_. In a head-to-head game the goal
 
 **Method.** At every computer decision from round 9 on (categories) and round 10 on (holds), the top options by expected score (up to 5, within 25 points) were each played out 1,000 times (600 in the simulation). Both players then played expected-score-optimally to the end, with the same dice across options. An option "wins" a decision when its win chance beats the expected-score choice's by more than 2 standard errors and by at least 1 percentage point.
 
-| Sample                               | Late decisions | Expected-score choice also best for winning | Win-chance choice clearly better | Win chance gained per game |
-| ------------------------------------ | -------------: | ------------------------------------------: | -------------------------------: | -------------------------: |
-| Your 64 games (live)                 |            673 |                                       77 % (rest within noise) |                         27 (4 %) |                   **+1.9 pp** |
-| 300 simulated Hard-vs-Hard games   |          3,394 |                                       78 % (rest within noise) |                         93 (3 %) |                   **+1.8 pp** |
+| Sample                           | Late decisions | Expected-score choice also best for winning | Win-chance choice clearly better | Win chance gained per game |
+| -------------------------------- | -------------: | ------------------------------------------: | -------------------------------: | -------------------------: |
+| Your 64 games (live)             |            673 |                    77 % (rest within noise) |                         27 (4 %) |                **+1.9 pp** |
+| 300 simulated Hard-vs-Hard games |          3,394 |                    78 % (rest within noise) |                         93 (3 %) |                **+1.8 pp** |
 
 **Examples from your games.**
 
@@ -96,16 +96,16 @@ So the shipped app plays exactly the documented rulebook, and the replay data is
 
 ### Results
 
-| Measure                                        | Value                                                        |
-| ---------------------------------------------- | ------------------------------------------------------------ |
-| Hands                                          | 38 (32 with a pass, 6 hold hands)                            |
-| Moons shot by you                              | **15 (39 %)**, all in pass hands: 15 of 32 pass hands, **0 of 6** hold hands |
-| Moons shot by the computers                    | 0 (by design)                                                |
-| Finished games won by you                      | 5 of 5                                                       |
-| Non-moon hands: points per hand                | you 8.9, each computer 5.7                                    |
-| Non-moon hands: who took Q♠                    | you 7, computers 16                                           |
-| How often P7-MOON-GUARD chose a card           | **2 of 1,482 plays**                                         |
-| Principles behind the plays                    | forced 361, P1-duck 385, P6-discard 337, P2-free-trick 145, P9-exit 121, P3-shed 92, P5-queen 39, P7 2 |
+| Measure                              | Value                                                                                                  |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Hands                                | 38 (32 with a pass, 6 hold hands)                                                                      |
+| Moons shot by you                    | **15 (39 %)**, all in pass hands: 15 of 32 pass hands, **0 of 6** hold hands                           |
+| Moons shot by the computers          | 0 (by design)                                                                                          |
+| Finished games won by you            | 5 of 5                                                                                                 |
+| Non-moon hands: points per hand      | you 8.9, each computer 5.7                                                                             |
+| Non-moon hands: who took Q♠          | you 7, computers 16                                                                                    |
+| How often P7-MOON-GUARD chose a card | **2 of 1,482 plays**                                                                                   |
+| Principles behind the plays          | forced 361, P1-duck 385, P6-discard 337, P2-free-trick 145, P9-exit 121, P3-shed 92, P5-queen 39, P7 2 |
 
 Outside the moon, Conservative plays good, careful Hearts: in non-moon hands it took fewer points than you and you ate the queen in 7 of 23. The whole difference in results is the moon.
 
@@ -120,22 +120,22 @@ Outside the moon, Conservative plays good, careful Hearts: in non-moon hands it 
 
 `tooling/hearts` harness, 300 games per row, seat 0 = the `moonShooterPolicy` bot (always tries), seats 1–3 as listed:
 
-| Table                                                    | Bot shoots the moon | Bot's win share |
-| -------------------------------------------------------- | ------------------: | --------------: |
-| 3 × Conservative (shipped)                               |   **20.4 % of hands** |          10.5 % |
-| Cautious / Schemer / Daring (legacy)                     |             2.7 % |           0.3 % |
-| Conservative bot vs 3 × Conservative (no shooter)        |    0.2 % (39 by the CPUs) |    26.3 % (fair 25) |
-| Conservative bot vs legacy table                         |             0.1 % |          **55.3 %** |
+| Table                                             |    Bot shoots the moon |  Bot's win share |
+| ------------------------------------------------- | ---------------------: | ---------------: |
+| 3 × Conservative (shipped)                        |    **20.4 % of hands** |           10.5 % |
+| Cautious / Schemer / Daring (legacy)              |                  2.7 % |            0.3 % |
+| Conservative bot vs 3 × Conservative (no shooter) | 0.2 % (39 by the CPUs) | 26.3 % (fair 25) |
+| Conservative bot vs legacy table                  |                  0.1 % |       **55.3 %** |
 
 Quick prototypes of the obvious fixes (temporary local edits, reverted; not shipped):
 
-| Change to Conservative                                                         | Bot moon rate | Normal-play check (Schemer's win share vs 3 CPUs) |
-| ------------------------------------------------------------------------------ | ------------: | ------------------------------------------------: |
-| none                                                                           |        20.4 % |                                             6.8 % |
-| Moon alarm at 6 / 3 points instead of 10                                       |   20.1 / 19.6 % |                                       6.5 / 6.8 % |
-| Keep A♥/K♥ when passing (a stopper)                                            |        17.6 % |                                             6.2 % |
-| Never discard hearts or Q♠ onto a threatening shooter's trick (alarm at 3)     |        16.0 % |                                             7.2 % |
-| All three (alarm at 1–3, keep stopper, no feeding)                             |        ~14 % |                                           5.0–6.0 % |
+| Change to Conservative                                                     | Bot moon rate | Normal-play check (Schemer's win share vs 3 CPUs) |
+| -------------------------------------------------------------------------- | ------------: | ------------------------------------------------: |
+| none                                                                       |        20.4 % |                                             6.8 % |
+| Moon alarm at 6 / 3 points instead of 10                                   | 20.1 / 19.6 % |                                       6.5 / 6.8 % |
+| Keep A♥/K♥ when passing (a stopper)                                        |        17.6 % |                                             6.2 % |
+| Never discard hearts or Q♠ onto a threatening shooter's trick (alarm at 3) |        16.0 % |                                             7.2 % |
+| All three (alarm at 1–3, keep stopper, no feeding)                         |         ~14 % |                                         5.0–6.0 % |
 
 None of these comes close to the legacy table's 2.7 %, and none hurts normal play. A fix needs the _active_ part of the legacy defense: break the moon by getting any non-shooter to win a pointed trick early, and keep or lead a heart stopper. Small threshold changes are not enough.
 
@@ -151,12 +151,12 @@ Conservative stays conservative otherwise: no moon attempts of its own and no ex
 
 **Which half leaks: pass or play?** Mixing the two (moon-bot table, 300 games each):
 
-| Pass / play                                    | Bot moons | Bot win share | Schemer proxy win share (normal play) |
-| ---------------------------------------------- | --------: | ------------: | ------------------------------------: |
+| Pass / play                                     | Bot moons | Bot win share | Schemer proxy win share (normal play) |
+| ----------------------------------------------- | --------: | ------------: | ------------------------------------: |
 | Conservative pass / Conservative play (shipped) |    20.4 % |        10.5 % |                                 6.8 % |
-| Legacy (Cautious) pass / Conservative play     |    18.8 % |        10.0 % |                                 8.3 % |
-| Conservative pass / legacy (Cautious) play     |     4.5 % |         0.3 % |                                33.7 % |
-| Legacy pass / legacy play                      |     3.0 % |         0.7 % |                                42.5 % |
+| Legacy (Cautious) pass / Conservative play      |    18.8 % |        10.0 % |                                 8.3 % |
+| Conservative pass / legacy (Cautious) play      |     4.5 % |         0.3 % |                                33.7 % |
+| Legacy pass / legacy play                       |     3.0 % |         0.7 % |                                42.5 % |
 
 **The leak is the play, not the pass.** Conservative's pass is fine with a defending player behind it. The legacy play defends but is far weaker in normal play (a Schemer proxy wins 34–43 % against it, against 7 % against Conservative).
 
@@ -167,11 +167,11 @@ Conservative stays conservative otherwise: no moon attempts of its own and no ex
 3. **Discard:** never feed hearts or Q♠ onto a trick the threat is winning or can overtake; no Q♠ under the threat's A♠/K♠.
 4. **Lead:** lead to win (the top heart once hearts are broken, otherwise the card fewest out cards beat), instead of the safest loser.
 
-| Step added                                          | Bot moons | Bot win share | Schemer proxy (normal play) |
-| --------------------------------------------------- | --------: | ------------: | --------------------------: |
-| Shipped                                             |    20.4 % |        10.5 % |                       6.8 % |
+| Step added                                           | Bot moons | Bot win share | Schemer proxy (normal play) |
+| ---------------------------------------------------- | --------: | ------------: | --------------------------: |
+| Shipped                                              |    20.4 % |        10.5 % |                       6.8 % |
 | 1 + 2 + 3 (threat from 1 point or 3 straight tricks) |    12.8 % |         5.7 % |                       8.7 % |
-| 1 + 2 + 3 + 4 (lead to win)                          |   **9.6 %** |     **1.3 %** |                   8.2–9.2 % |
+| 1 + 2 + 3 + 4 (lead to win)                          | **9.6 %** |     **1.3 %** |                   8.2–9.2 % |
 
 The bot's moon rate halves and its win share falls from 10.5 % to 1.3 %, below the legacy table's. Normal play barely moves (the Schemer proxy's share is within about 2 points; 300 games give roughly ±1.5). The rest of the gap to about 3 % is tuning for the story, not a new idea: when to lead which heart, whether the 3-trick signal should also cover "won every trick with high cards", and keeping a stopper in the pass.
 
