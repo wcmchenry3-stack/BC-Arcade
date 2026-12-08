@@ -202,7 +202,7 @@ The source of truth is the `android-bundle-check` job in `.github/workflows/ci.y
 | Packaged assets hard limit     | 4,194,304 B (4 MiB)                | Store `dist/assets`                               | `--max-assets 4194304`                                           | CI fails                                              |
 | Packaged assets warn threshold | 3,932,160 B (3.75 MiB)             | Store `dist/assets`                               | `--warn-assets 3932160`                                          | `::warning`, CI passes                                |
 | Hidden-premium asset guard     | 0 files (lobby tiles too, #4011)   | Store `dist/assets`                               | `--forbid-hidden-assets`                                         | CI fails                                              |
-| All-games JS ceiling           | 8,650,752 B (8.25 MiB), temporary  | All-games bundle, `dist/all/index.android.bundle` | Step "All-games JS ceiling (pre-launch config)"                  | CI fails                                              |
+| All-games JS ceiling           | 8,912,896 B (8.5 MiB), temporary   | All-games bundle, `dist/all/index.android.bundle` | Step "All-games JS ceiling (pre-launch config)"                  | CI fails                                              |
 | `bundlesize`                   | `"8 mB"` (= 8 MiB), no compression | `dist/index.android.bundle` (store)               | `npx bundlesize`, `"bundlesize"` in `frontend/package.json`      | Informational: the step has `continue-on-error: true` |
 | Hidden-locale guard            | 0 strings                          | Store bundle JS                                   | `--forbid-hidden-locales`                                        | CI fails                                              |
 | PR comment baseline            | 5,818,990 B                        | Store bundle                                      | `BASELINE_BYTES` in the PR-comment step                          | Delta shown, no gate                                  |
@@ -211,7 +211,7 @@ The source of truth is the `android-bundle-check` job in `.github/workflows/ci.y
 
 Why 8 MiB stays the JS limit (decided in #2829): the store bundle was 6.24 MiB then (5.55 MiB since #3150), but the premium release un-hides the games and becomes the 7.11 MiB all-games bundle. 8 MiB leaves about 0.89 MiB (12%) of growth over that ceiling. Lowering the limit now would only fail the premium launch. Drift on today's store bundle is caught by the 6.0 MiB warning (about 8% over 5.55 MiB; it was 6.75 MiB before #3150). The all-games ceiling is checked now, not at launch. The assets limit (4 MiB, about 23% over the 3.25 MiB store payload) will fail by design when games are un-hidden: that needs a deliberate re-budget, not a quiet increase.
 
-The all-games ceiling is 8.25 MiB for now (#3791, 2026-11-13, owner decision). Dev's all-games bundle had reached 8,379,013 B, and the Bottle Sort sound set's 23 asset-registry entries (about 10 KB of JS) put it 711 B over 8 MiB. The store-config limit is unchanged. [#3820](https://github.com/wcmchenry3-stack/BC-Arcade/issues/3820) cuts the all-games JS and lowers the ceiling back to 8 MiB.
+The all-games ceiling is 8.5 MiB for now (#4141, 2026-12-08, owner decision). Yacht Expert's win-chance tables (#4126, about 175 KB of JS) put the all-games bundle at 8,745,729 B, 94,977 B over the previous 8.25 MiB. That limit was itself raised from 8 MiB in #3791 (2026-11-13), when the Bottle Sort sound set's 23 asset-registry entries (about 10 KB of JS) put dev's 8,379,013 B bundle 711 B over. The store-config limit is unchanged. [#3820](https://github.com/wcmchenry3-stack/BC-Arcade/issues/3820) cuts the all-games JS and lowers the ceiling back to 8 MiB.
 
 ### Packaged-asset budget rule (#3631)
 
@@ -695,6 +695,7 @@ The current enforced numbers (JS limit, warn threshold, packaged-assets limit, a
 - 6.0 MB: limit raised for Expo SDK 56 and new games (#1977).
 - 8.0 MB: limit raised for `@sentry/react-native` 7 → 8 (#1965).
 - **5.90 MiB → 5.68 MiB store JS (2026-11-14, #3843).** Icon fonts subset; the full glyph maps (230,092 B of JS) left the bundle. Limits unchanged.
+- **All-games ceiling 8.5 MiB (2026-12-08, #4141).** Raised for the Yacht Expert win-chance tables (#4126); temporary, store limit unchanged; #3820 brings it back to 8 MiB.
 - **All-games ceiling 8.25 MiB (2026-11-13, #3791).** Temporary, store limit unchanged; #3820 brings it back to 8 MiB.
 - **8.0 MiB kept, meaning changed (2026-10-10, #2829).** The store bundle is 6.24 MiB after #2830 and #2832; 8 MiB now guards the 7.11 MiB all-games ceiling that the premium release will reach, with a 6.75 MiB warning on the store bundle and a 4 MiB packaged-assets limit. See [Enforced budgets](#enforced-budgets).
 - **7.74 MB → 7.27 MB (2026-09-30, #2869).** The bundle had reached 7.74 MB (8,114,007 bytes), 280 KB under the limit, before the premium client work (`expo-iap`, the five premium games made visible). Two behaviour-preserving changes cut 483 KB and left **752 KB of headroom** (769,634 bytes):
