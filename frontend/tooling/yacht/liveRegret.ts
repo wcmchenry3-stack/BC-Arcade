@@ -42,6 +42,8 @@ export interface Game {
   n: number;
   outcome: string;
   difficulty: AiDifficulty;
+  /** True when the line had no difficulty field and the default was used. */
+  difficultyDefaulted?: boolean;
   turns: Turn[];
 }
 
@@ -82,9 +84,10 @@ const TOKEN = /^(\d)(\d+):([^>]+)>(\d+)(?:!(\d+))?$/;
  */
 export function parseExport(text: string, defaultDifficulty: AiDifficulty = "hard"): Game[] {
   const games: Game[] = [];
-  for (const line of text.split("\n")) {
-    if (!line.trim()) continue;
-    const parts = line.trim().split("|");
+  for (const raw of text.split("\n")) {
+    const line = raw.trim().replace(/^"|"$/g, ""); // tolerate a quoted CSV cell
+    if (!line) continue;
+    const parts = line.split("|");
     if (parts.length !== 3 && parts.length !== 4) {
       throw new Error(`bad game line: ${line.slice(0, 60)}`);
     }
@@ -106,7 +109,13 @@ export function parseExport(text: string, defaultDifficulty: AiDifficulty = "har
         ro: m[5] ? Number(m[5]) : 0,
       };
     });
-    games.push({ n: Number(parts[0]), outcome: parts[1]!, difficulty, turns });
+    games.push({
+      n: Number(parts[0]),
+      outcome: parts[1] || "unknown",
+      difficulty,
+      difficultyDefaulted: parts.length === 3,
+      turns,
+    });
   }
   return games;
 }
@@ -156,7 +165,8 @@ export function expectedOracleLoss(
   tierValues: readonly number[],
   oracleValues: readonly number[],
   tier: { temperature: number; maxLoss: number },
-  excluded: (i: number) => boolean = () => false
+  excluded: (i: number) => boolean = () => false,
+  oracleExcluded: (i: number) => boolean = excluded
 ): number {
   let top = -Infinity;
   let oracleTop = -Infinity;
@@ -164,7 +174,7 @@ export function expectedOracleLoss(
     if (!excluded(i) && v > top) top = v;
   });
   oracleValues.forEach((v, i) => {
-    if (!excluded(i) && v > oracleTop) oracleTop = v;
+    if (!oracleExcluded(i) && v > oracleTop) oracleTop = v;
   });
   let wsum = 0;
   let lsum = 0;
@@ -192,17 +202,20 @@ function bestIndex(values: readonly number[], excluded: (i: number) => boolean):
 interface Valued {
   oracle: number[];
   tier: number[];
-  excluded: (i: number) => boolean;
+  /** Options the oracle (lambda = 1) never offers. */
+  excludedO: (i: number) => boolean;
+  /** Options the tier never offers (ai.ts holdStrategy uses the tier's own flags). */
+  excludedT: (i: number) => boolean;
 }
 
 function grade(v: Valued, chosen: number, tier: { temperature: number; maxLoss: number }) {
-  const best = bestIndex(v.oracle, v.excluded);
-  const tierBest = bestIndex(v.tier, v.excluded);
+  const best = bestIndex(v.oracle, v.excludedO);
+  const tierBest = bestIndex(v.tier, v.excludedT);
   return {
     best,
     loss: v.oracle[best]! - v.oracle[chosen]!,
     tierLoss: v.tier[tierBest]! - v.tier[chosen]!,
-    expLoss: expectedOracleLoss(v.tier, v.oracle, tier, v.excluded),
+    expLoss: expectedOracleLoss(v.tier, v.oracle, tier, v.excludedT, v.excludedO),
   };
 }
 
@@ -230,7 +243,8 @@ export function replayGame(g: Game): Decision[] {
       const v: Valued = {
         oracle: holdsO.map((h) => h.value),
         tier: holdsT.map((h) => h.value),
-        excluded: (i) => holdsO[i]!.dominated,
+        excludedO: (i) => holdsO[i]!.dominated,
+        excludedT: (i) => holdsT[i]!.dominated,
       };
       const r = grade(v, chosenIdx, tier);
       const bk = holdsO[r.best]!.kept;
@@ -285,7 +299,8 @@ export function replayGame(g: Game): Decision[] {
         {
           oracle: opts.map((o) => o.value),
           tier: optsT.map((o) => o.value),
-          excluded: () => false,
+          excludedO: () => false,
+          excludedT: () => false,
         },
         ci,
         tier
@@ -347,6 +362,10 @@ export interface DifficultyReport {
 export interface Report {
   total: number;
   skipped: { game: number; reason: string }[];
+  /** Games that passed the skip check but did not replay (reason attached). */
+  unreplayable: { game: number; reason: string }[];
+  /** Games with no difficulty field, graded with the default. */
+  defaulted: number;
   byDifficulty: DifficultyReport[];
 }
 
@@ -354,6 +373,7 @@ const EPS = 1e-6;
 
 export function buildReport(games: readonly Game[]): Report {
   const skipped: Report["skipped"] = [];
+  const unreplayable: Report["unreplayable"] = [];
   const decisions: Decision[] = [];
   const gameCount: Record<string, number> = {};
   for (const g of games) {
@@ -362,8 +382,15 @@ export function buildReport(games: readonly Game[]): Report {
       skipped.push({ game: g.n, reason: why });
       continue;
     }
+    let ds: Decision[];
+    try {
+      ds = replayGame(g);
+    } catch (e) {
+      unreplayable.push({ game: g.n, reason: e instanceof Error ? e.message : String(e) });
+      continue;
+    }
     gameCount[g.difficulty] = (gameCount[g.difficulty] ?? 0) + 1;
-    decisions.push(...replayGame(g));
+    decisions.push(...ds);
   }
   const byDifficulty = DIFFICULTIES.filter((d) => gameCount[d]).map((difficulty) => {
     const ds = decisions.filter((d) => d.difficulty === difficulty);
@@ -376,16 +403,28 @@ export function buildReport(games: readonly Game[]): Report {
       errors: ds.filter((d) => d.tierLoss > TIERS[difficulty].maxLoss + EPS),
     };
   });
-  return { total: games.length, skipped, byDifficulty };
+  return {
+    total: games.length,
+    skipped,
+    unreplayable,
+    defaulted: games.filter((g) => g.difficultyDefaulted).length,
+    byDifficulty,
+  };
 }
 
 export function formatReport(r: Report): string {
   const f = (x: number) => x.toFixed(3);
   const lines: string[] = [];
   lines.push(
-    `Games: ${r.total}, graded ${r.total - r.skipped.length}, skipped ${r.skipped.length}`
+    `Games: ${r.total}, graded ${r.total - r.skipped.length - r.unreplayable.length}, skipped ${r.skipped.length}, unreplayable ${r.unreplayable.length}`
   );
   for (const s of r.skipped) lines.push(`  skipped game ${s.game}: ${s.reason}`);
+  for (const s of r.unreplayable) lines.push(`  unreplayable game ${s.game}: ${s.reason}`);
+  if (r.defaulted > 0) {
+    lines.push(
+      `  warning: ${r.defaulted} game(s) had no difficulty field and were graded with the default`
+    );
+  }
   for (const d of r.byDifficulty) {
     const tier = TIERS[d.difficulty];
     lines.push("", `== ${d.difficulty} (${d.games} games, maxLoss ${tier.maxLoss}) ==`);

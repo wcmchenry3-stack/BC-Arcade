@@ -98,7 +98,8 @@ The Hearts, Yacht and Star Swarm balance simulators and the Yacht oracle table b
             where e.game_id=g.id and et.name='game_started' limit 1) difficulty
    from games g join game_types gt on gt.id=g.game_type_id and gt.name='yacht'
    where exists (select 1 from game_events e join event_types et on et.id=e.event_type_id
-                 where e.game_id=g.id and et.name='turn_completed')),
+                 where e.game_id=g.id and et.name='turn_completed'
+                   and e.data->'actor'->>'kind'='cpu')), -- vs-computer games only (solo turns have no actor)
   tt as (
    select gs.rn, e.event_index, (e.data->'actor'->>'seat') seat, e.data->'rolls' rolls,
     (e.data->'actor'->>'seat') || (e.data->>'r') || ':' tag,
@@ -112,12 +113,12 @@ The Hearts, Yacht and Star Swarm balance simulators and the Yacht oracle table b
     else (select string_agg(d::text,'' order by o) from jsonb_array_elements_text(rolls->-1->0) with ordinality a(d,o)) end
     || sfx tok from tt)
   select string_agg(line, E'\n' order by rn) from (
-   select rn, rn::text || '|' || (select outcome from gs g2 where g2.rn=t2.rn) || '|' ||
+   select rn, rn::text || '|' || coalesce((select outcome from gs g2 where g2.rn=t2.rn),'unknown') || '|' ||
           coalesce((select difficulty from gs g2 where g2.rn=t2.rn),'hard') || '|' ||
           string_agg(tok,';' order by event_index) line from t2 group by rn) z;
   ```
 
-  Save the single result cell to `games.txt`. Solo games (no computer turns) are skipped by the tool. Keep exports out of the repo.
+  Save the single result cell to `games.txt` as raw text, not quoted CSV (the tool strips one pair of surrounding quotes per line, but a CSV export doubles inner quotes and joins lines). The query keeps only games with a computer turn, so solo games are not exported. A line without a difficulty field is graded with `--difficulty` (default hard) and the report warns with a count. Keep exports out of the repo.
 
 - **Tests** sit in `frontend/tooling/<game>/__tests__/` and run under the jest project `tooling` (the app's tests are the `app` project). Plain `npx jest` runs both; `npx jest --selectProjects tooling` runs only the simulators'. Their smoke runs (`ai.simulate.test.ts`, `ai.calibrate.test.ts`, the `fast` Star Swarm preset) still run in every PR with the rest of Jest.
 - **Type-check:** `npm run typecheck` checks the app (`tsconfig.typecheck.json`, which excludes `tooling/`) and then `tsconfig.tooling.json` (`tooling/**` plus `tools/sim/*.ts` and `tools/generators/*.ts`, with Node and Jest types).
