@@ -229,7 +229,14 @@ if (process.argv[1]?.endsWith("yacht_regret.ts")) {
     complete: boolean;
     cpuUpper: number;
   }[] = [];
+  const skipped: number[] = [];
   for (const g of games) {
+    // A game resumed mid-way (game 22 in the review export) lacks its early
+    // turns; replaying it from empty scorecards gives wrong oracle states.
+    if (g.turns.length === 0 || g.turns[0]!.round !== 1) {
+      skipped.push(g.n);
+      continue;
+    }
     const { states, issues } = replay(g, (d) => decisions.push(d));
     allIssues.push(...issues);
     finals.push({
@@ -254,6 +261,8 @@ if (process.argv[1]?.endsWith("yacht_regret.ts")) {
   console.log(
     "games",
     games.length,
+    "skipped (incomplete)",
+    skipped,
     "complete",
     finals.filter((f) => f.complete).length,
     "issues",

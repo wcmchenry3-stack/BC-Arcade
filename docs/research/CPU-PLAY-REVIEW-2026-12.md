@@ -18,7 +18,7 @@ Dev database (Supabase branch `dev`), every game with replay events (the dev sam
 | Yacht  | 193, all vs-computer Hard, 7 Nov – 5 Dec                | All 193 for the computer's recorded category EVs and the score stats; the first 65 (64 usable, ~1,550 hold and 790 category decisions) replayed in full |
 | Hearts | 7 (5 finished, 2 abandoned), all Conservative, 9–28 Nov | All 38 fully recorded hands                                                                                                                             |
 
-Yacht game 22 was resumed mid-game with its first 10 rounds missing; it is excluded (its rebuilt scorecards are wrong, and it was the source of every apparent "loss above 3 points").
+Yacht game 22 was resumed mid-game with its first 10 rounds missing; it is excluded (its rebuilt scorecards are wrong, and it was the source of every apparent "loss above 3 points"). Game 26, abandoned after one resumed turn in round 2, is excluded from the replay for the same reason (one category decision).
 
 ---
 
@@ -35,7 +35,7 @@ EV-loss = points of expected final score given up against the optimal choice.
 | Decisions (computer, Hard)                |     n | Mean EV-loss | What Hard's softmax should give | Optimal | ≤ 1 pt | 1–3 pt | > 3 pt | Worst |
 | ----------------------------------------- | ----: | -----------: | ------------------------------: | ------: | -----: | -----: | -----: | ----: |
 | Holds (after roll 1 or 2)                 | 1,551 |         0.21 |                            0.19 |    79 % |   12 % |    9 % |      0 |  2.98 |
-| Category choices (64 games)               |   787 |        0.012 |                           0.016 |    98 % |  1.4 % |  0.4 % |      0 |  1.58 |
+| Category choices (64 games)               |   786 |        0.012 |                           0.016 |    98 % |  1.4 % |  0.4 % |      0 |  1.58 |
 | Category choices (all 193, recorded `ev`) | 2,401 |        0.014 |                               — |    98 % |  1.6 % |  0.5 % |      0 |  2.40 |
 
 - **Total ≈ 5.2 points a game** below perfect play (5.0 from holds, 0.15 from categories), which matches the simulator's Hard ≈ 249–251 vs optimal ≈ 254.5.
