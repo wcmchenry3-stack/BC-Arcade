@@ -24,7 +24,8 @@ const FIXTURE = path.resolve(
 );
 
 function games() {
-  setRng(createSeededRng(37));
+  // a deal that still makes a six-hand game with the active moon guard (#4125; was 37)
+  setRng(createSeededRng(269));
   const full = playRecordedGame({});
   setRng(createSeededRng(9));
   const scripted = playRecordedGame({ ...queenAndMoonOptions(), maxHands: 4 });

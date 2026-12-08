@@ -10,6 +10,7 @@ import {
   FIRE_FLAG_SHARE,
   PASS_PRINCIPLES,
   MAX_GAME_REPORT_GAMES,
+  MOON_ALLOWED_CEILING,
   PLAY_PRINCIPLES,
   REPORT_METRICS,
   SANITY_FLOOR_MARGIN,
@@ -27,6 +28,7 @@ import {
   type Probe,
   type GameReport,
   type MatchupReport,
+  type MetricResult,
   type PointsAdvantage,
 } from "../gameReport";
 import { fieldMatchup, personaPolicy, playGame, runBlocks, type Policies } from "../harness";
@@ -429,17 +431,28 @@ describe("sanity floor", () => {
   });
   const stub = (id: string, extra: Partial<MatchupReport>): MatchupReport =>
     ({ id, ...extra }) as unknown as MatchupReport;
+  /** A `moon_allowed` result whose CI lower bound is `low` (the value the ceiling compares). */
+  const moon = (low: number, estimate = low + 0.01): MetricResult => ({
+    estimate,
+    ciLow: low,
+    ciHigh: estimate + 0.01,
+    num: Math.round(estimate * 1000),
+    den: 1000,
+  });
   const make = (
     margin: number | null,
     violations: number | null,
-    estimate?: number
+    estimate?: number,
+    moonAllowed: MetricResult | null = moon(0.02)
   ): Pick<GameReport, "matchups"> => ({
     matchups: [
       stub("random-legal", margin === null ? {} : { pointsPerHandAdvantage: mr(margin, estimate) }),
-      stub(
-        "moon-shooter",
-        violations === null ? {} : { principleCheck: { decisions: 10, violations, examples: [] } }
-      ),
+      stub("moon-shooter", {
+        ...(violations === null
+          ? {}
+          : { principleCheck: { decisions: 10, violations, examples: [] } }),
+        ...(moonAllowed === null ? {} : { subject: { moon_allowed: moonAllowed } }),
+      }),
     ],
   });
 
@@ -477,6 +490,47 @@ describe("sanity floor", () => {
   it("fails when a matchup is missing", () => {
     expect(evaluateSanityFloor(make(null, 0)).pass).toBe(false);
     expect(evaluateSanityFloor(make(10, null)).pass).toBe(false);
+  });
+
+  it("passes with moon_allowed at or below the ceiling (#4125)", () => {
+    const f = evaluateSanityFloor(make(10, 0, undefined, moon(MOON_ALLOWED_CEILING)));
+    expect(f.moonCeiling).toBe(MOON_ALLOWED_CEILING);
+    expect(f.moonAllowed?.ciLow).toBe(MOON_ALLOWED_CEILING);
+    expect(f.moonPass).toBe(true);
+    expect(f.pass).toBe(true);
+  });
+
+  it("fails when moon_allowed is clearly above the ceiling, however large the margin", () => {
+    const f = evaluateSanityFloor(make(10, 0, undefined, moon(MOON_ALLOWED_CEILING + 0.001)));
+    expect(f.marginPass).toBe(true);
+    expect(f.violationsPass).toBe(true);
+    expect(f.moonPass).toBe(false);
+    expect(f.pass).toBe(false);
+    expect(exitCodeFor({ sanityFloor: f })).toBe(1);
+  });
+
+  it("compares the moon CI lower bound, not the point estimate", () => {
+    const f = evaluateSanityFloor(make(10, 0, undefined, moon(0.04, MOON_ALLOWED_CEILING + 0.02)));
+    expect(f.moonPass).toBe(true);
+  });
+
+  it("fails when moon_allowed is missing or has no hands", () => {
+    expect(evaluateSanityFloor(make(10, 0, undefined, null)).moonPass).toBe(false);
+    const empty = { ...moon(0), num: 0, den: 0 };
+    expect(evaluateSanityFloor(make(10, 0, undefined, empty)).pass).toBe(false);
+  });
+
+  it("takes the moon ceiling as a parameter", () => {
+    const m = make(10, 0, undefined, moon(0.03));
+    expect(evaluateSanityFloor(m, SANITY_FLOOR_MARGIN, 0.03).pass).toBe(true);
+    expect(evaluateSanityFloor(m, SANITY_FLOOR_MARGIN, 0.02).pass).toBe(false);
+  });
+
+  it("prints the moon ceiling line", () => {
+    const md = formatGameReportMarkdown(runGameReport({ games: 6, seed: 11 }));
+    expect(md).toMatch(
+      /- (PASS|FAIL): moon_allowed of conservative seats vs moon-shooter <= 5\.0%/
+    );
   });
 
   it("takes the margin as a parameter", () => {

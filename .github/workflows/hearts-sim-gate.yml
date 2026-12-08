@@ -11,7 +11,8 @@ name: Hearts AI Sim Gate
 # bot, on duplicate deals. Nightly and on manual runs it plays the default
 # 2,000 games per matchup (about 2 min); PRs run a 60-game smoke. It is a
 # report, except its sanity floor (conservative beats random-legal by the
-# margin in gameReport.ts; no principle violation against the moon-shooter),
+# margin in gameReport.ts; no principle violation against the moon-shooter;
+# moon_allowed against the moon-shooter at most the moon ceiling, #4125),
 # which fails the job.
 #
 # The legacy gate v2 (#2238: SPRT non-regression and persona-separation checks

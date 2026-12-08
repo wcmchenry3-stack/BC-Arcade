@@ -8,10 +8,11 @@
  * players). Later, deliberate principle breaks in advanced CPUs must show up
  * here as better whole-game results.
  *
- * It is a report, not a gate. Its two pass/fail rules are the sanity floor
+ * It is a report, not a gate. Its three pass/fail rules are the sanity floor
  * (docs/TESTING.md): conservative must beat `random-legal` on points per hand
  * by `SANITY_FLOOR_MARGIN`, and the conservative seats in the moon-shooter
- * matchup must commit no principle violation.
+ * matchup must commit no principle violation and allow the moon in at most
+ * `MOON_ALLOWED_CEILING` of their hands.
  *
  * Metric definitions (per "subject" seat, i.e. each conservative seat; the
  * same numbers are kept for the opponents). Blocks, not games, are the
@@ -24,8 +25,9 @@
  * - moon_allowed: hands in which another seat shot the moon.
  * Moon guard (table level, over hands where a non-conservative seat X shot the
  * moon or a trigger fired): a trigger fires at the first conservative play
- * where it holds. The CPU's trigger is P7's condition (X alone has taken
- * points, 10 or more); the hypothetical hearts trigger (not in the CPU) is one
+ * where it holds. The CPU's trigger is P7's moon threat (§2.1: X alone holds
+ * 6 or more points, or X won every trick so far, 5 or more); the hypothetical
+ * hearts trigger (not in the CPU) is one
  * non-conservative seat holding every heart taken so far, at least 3, Q♠ or
  * not. For each, per outcome (moon shot by a non-conservative seat, or
  * stopped): the trick of first recognition (mean, median, histogram), and
@@ -39,14 +41,31 @@ import { explainCardToPlay, explainCardsToPass } from "../../src/game/hearts/ai"
 import {
   above,
   guardHeart,
+  BOLD_TRICKS,
+  MOON_THREAT_POINTS,
   isSpadeHonour,
-  moonComplete,
+  holdsQueen,
   moonThreat,
   viewOf,
   winning,
-  xWinsOrCanOvertake,
+  xCanTake,
 } from "../../src/game/hearts/conservative/terms";
 import type { Card } from "../../src/game/hearts/types";
+
+type View = ReturnType<typeof viewOf>;
+
+/**
+ * Moon complete (report only): a threat by X, the CPU holds Q♠, and X's
+ * points plus this trick's hearts make 13. P7 keeps Q♠ off every trick X can
+ * take, so no play step needs this case on its own; the report counts it.
+ */
+const trickHearts = (v: View): number => v.trick.filter((t) => t.card.suit === "hearts").length;
+
+function moonComplete(v: View): number | null {
+  const x = moonThreat(v);
+  if (x === null || !holdsQueen(v)) return null;
+  return v.handScores[x]! + trickHearts(v) === 13 ? x : null;
+}
 import {
   fieldMatchup,
   personaPolicy,
@@ -86,6 +105,15 @@ export const DEFAULT_GAME_REPORT_GAMES = 2000;
  * same deals. Observed at the default size: see docs/TESTING.md.
  */
 export const SANITY_FLOOR_MARGIN = 4.0;
+
+/**
+ * Moon ceiling (#4125): in the moon-shooter matchup, the conservative seats'
+ * `moon_allowed` (hands in which another seat shot the moon) must not be
+ * clearly above this share: the lower end of its 95% CI must not exceed it.
+ * The active moon guard allows about 3% at the default size; a smoke run of
+ * 60 games cannot tell 3% from 5% (docs/TESTING.md).
+ */
+export const MOON_ALLOWED_CEILING = 0.05;
 
 /** A principle that decides more than this share of judged plays is flagged. */
 export const FIRE_FLAG_SHARE = 0.6;
@@ -340,11 +368,10 @@ export interface BlockData {
   /** Plays by conservative seats with more than one legal card. */
   judgedPlays: number;
   /**
-   * Positions where the moon-complete branch is live (§2.4 follow 1 / discard
-   * 1: a moon threat X, Q♠ in hand, X's points plus this trick's hearts make
-   * 13, and X wins or can overtake), split into follow 1 (spades led, A/K winning: P7 names a card), discard 1
-   * (void in the led suit: P7 only filters Q♠ out) and the rest (following in
-   * another way, where neither step applies).
+   * Positions where the moon is complete (a moon threat X, Q♠ in hand, X's
+   * points plus this trick's hearts make 13, and X can take the trick), split
+   * into following under A♠/K♠ (spades led), discarding (void in the led
+   * suit) and the rest. P7's follow step 1 / discard step 1a decide them all.
    */
   moonCompletePositions: number;
   moonCompleteFollow: number;
@@ -445,7 +472,7 @@ export function gameHooks(
           data.judgedPlays++;
           const v = viewOf(state, seat);
           const x = trick.length > 0 ? moonComplete(v) : null; // only follow / discard use it
-          if (x !== null && xWinsOrCanOvertake(v, x)) {
+          if (x !== null && xCanTake(v, x)) {
             data.moonCompletePositions++;
             if (!getValidPlays(state, seat).some((c) => c.suit === trick[0]?.card.suit)) {
               data.moonCompleteDiscard++;
@@ -655,7 +682,7 @@ export interface TriggerStats {
 export interface MoonGuard {
   /** Hands a non-conservative seat shot the moon. */
   readonly opponentMoons: number;
-  /** The CPU's trigger: X alone holds 10 or more points (P7's condition). */
+  /** The CPU's trigger: P7's moon threat (§2.1). */
   readonly cpu: TriggerStats;
   /** Hypothetical: one non-conservative seat holds every heart taken so far, 3 or more, Q♠ or not. */
   readonly heartsTrigger: TriggerStats;
@@ -689,6 +716,11 @@ export interface SanityFloor {
   /** Principle violations by conservative seats in the moon-shooter matchup. */
   readonly moonShooterViolations: number | null;
   readonly violationsPass: boolean;
+  /** Most `moon_allowed` the conservative seats may show vs the moon-shooter. */
+  readonly moonCeiling: number;
+  /** Their observed `moon_allowed` (null when the matchup or metric is missing). */
+  readonly moonAllowed: MetricResult | null;
+  readonly moonPass: boolean;
   readonly pass: boolean;
 }
 
@@ -947,13 +979,16 @@ export function exitCodeFor(report: Pick<GameReport, "sanityFloor">): 0 | 1 {
 /**
  * The report's only pass/fail: conservative beats random-legal on points per
  * hand by at least `margin` (the lower end of the 95% CI of the paired
- * difference must reach it), and the conservative
- * seats of the moon-shooter matchup committed no principle violation. A
- * missing matchup fails.
+ * difference must reach it), and the conservative seats of the moon-shooter
+ * matchup committed no principle violation and allowed the moon in at most
+ * `ceiling` of their hands (the lower end of the 95% CI of `moon_allowed`
+ * must not exceed it, so noise alone cannot fail a small run). A missing
+ * matchup or metric fails.
  */
 export function evaluateSanityFloor(
   report: Pick<GameReport, "matchups">,
-  margin: number = SANITY_FLOOR_MARGIN
+  margin: number = SANITY_FLOOR_MARGIN,
+  ceiling: number = MOON_ALLOWED_CEILING
 ): SanityFloor {
   const random = report.matchups.find((m) => m.id === "random-legal");
   const shooter = report.matchups.find((m) => m.id === "moon-shooter");
@@ -961,6 +996,8 @@ export function evaluateSanityFloor(
   const violations = shooter?.principleCheck?.violations ?? null;
   const marginPass = observed !== null && observed.ciLow >= margin;
   const violationsPass = violations === 0;
+  const moonAllowed = shooter?.subject?.["moon_allowed"] ?? null;
+  const moonPass = moonAllowed !== null && moonAllowed.den > 0 && moonAllowed.ciLow <= ceiling;
   return {
     metric: "points_per_hand",
     margin,
@@ -968,7 +1005,10 @@ export function evaluateSanityFloor(
     marginPass,
     moonShooterViolations: violations,
     violationsPass,
-    pass: marginPass && violationsPass,
+    moonCeiling: ceiling,
+    moonAllowed,
+    moonPass,
+    pass: marginPass && violationsPass && moonPass,
   };
 }
 
@@ -999,6 +1039,7 @@ export function formatGameReportMarkdown(r: GameReport): string {
   out.push(
     `- ${s.marginPass ? "PASS" : "FAIL"}: random-legal minus conservative points per hand, CI lower bound >= ${s.margin.toFixed(2)}; observed ${s.observed ? `${s.observed.estimate.toFixed(2)} [${s.observed.ciLow.toFixed(2)}, ${s.observed.ciHigh.toFixed(2)}] (the CI lower bound must reach the margin)` : "n/a"}`,
     `- ${s.violationsPass ? "PASS" : "FAIL"}: principle violations by conservative seats vs moon-shooter = 0; observed ${s.moonShooterViolations ?? "n/a"}`,
+    `- ${s.moonPass ? "PASS" : "FAIL"}: moon_allowed of conservative seats vs moon-shooter <= ${pct(s.moonCeiling)}; observed ${s.moonAllowed ? fmt(s.moonAllowed, true) : "n/a"} (the CI lower bound must not exceed the ceiling)`,
     ""
   );
   out.push("## Conservative seats by matchup", "");
@@ -1062,7 +1103,7 @@ export function formatGameReportMarkdown(r: GameReport): string {
       ? "n/a"
       : `${(p.rate * 100).toFixed(1)}% (${p.k}/${p.n}) [${(p.low * 100).toFixed(1)}%, ${(p.high * 100).toFixed(1)}%]`;
   out.push(
-    "A trigger fires in a hand when it first holds at a conservative seat's play. The CPU's trigger (P7's condition): a non-conservative seat X alone has taken points and holds 10 or more. The hypothetical hearts trigger (not in the CPU; observed on the same games): one non-conservative seat holds every heart taken so far, at least 3, whether or not Q♠ is among its cards. Outcome: moon = a non-conservative seat shot the moon; stopped = no moon. `can stop` = at first recognition, a conservative seat held a heart that no out card beats (P7 had the means). Wilson 95% intervals.",
+    `A trigger fires in a hand when it first holds at a conservative seat's play. The CPU's trigger (P7's moon threat, §2.1): a non-conservative seat X alone holds ${MOON_THREAT_POINTS} or more points, or has won every trick so far, ${BOLD_TRICKS} or more. The hypothetical hearts trigger (not in the CPU; observed on the same games): one non-conservative seat holds every heart taken so far, at least 3, whether or not Q♠ is among its cards. Outcome: moon = a non-conservative seat shot the moon; stopped = no moon. \`can stop\` = at first recognition, a conservative seat held a heart that no out card beats (P7 had the means). Wilson 95% intervals.`,
     "",
     "| Matchup | Trigger | hands | stopped | moon: mean / median trick | moon: can stop | stopped: mean / median trick | stopped: can stop |",
     "|---|---|---|---|---|---|---|---|"
@@ -1070,7 +1111,7 @@ export function formatGameReportMarkdown(r: GameReport): string {
   const num = (x: number) => (Number.isNaN(x) ? "n/a" : x.toFixed(1));
   for (const m of r.matchups) {
     for (const [name, t] of [
-      ["CPU (X >= 10 points)", m.moonGuard.cpu],
+      ["CPU (P7 moon threat)", m.moonGuard.cpu],
       ["hearts (>= 3, one taker)", m.moonGuard.heartsTrigger],
     ] as const) {
       out.push(
@@ -1097,7 +1138,7 @@ export function formatGameReportMarkdown(r: GameReport): string {
   }
   out.push("");
   out.push(
-    "Moon-complete branch (a threat X, Q♠ in hand, X's points plus the trick's hearts make 13, X wins or can overtake): following = follow step 1 (spades led under an A♠/K♠, P7 names a card); discarding = discard step 1 (P7 only filters Q♠ out); the remainder follow another way.",
+    "Moon-complete branch (a threat X, Q♠ in hand, X's points plus the trick's hearts make 13, X can take the trick): following = spades led under an A♠/K♠; discarding = void in the led suit; the remainder follow another way. P7 (follow step 1, discard step 1a) keeps Q♠ off the trick in each.",
     "",
     "| Matchup | positions | following | discarding | decided by P7 |",
     "|---|---|---|---|---|"
