@@ -152,19 +152,20 @@ export const CHECKS = {
   "follow.moon-guard-queen": {
     kind: "predicate",
     principle: "P7-MOON-GUARD",
-    description: "Played Q♠ on a trick the moon threat X can take, holding another led-suit card.",
+    description:
+      "Played Q♠ on a trick the moon threat X can take, where X could still beat it, holding another led-suit card.",
   },
   "follow.moon-guard-take": {
     kind: "procedure",
     principle: "P7-MOON-GUARD",
     description:
-      "Moon threat X can take the trick and a card other than Q♠ beats W, but it did not play the highest such card.",
+      "Moon threat X can take the trick and a card other than Q♠ beats W (else Q♠ beats W and X cannot overtake it), but it did not play that card.",
   },
   "follow.moon-guard-low": {
     kind: "procedure",
     principle: "P7-MOON-GUARD",
     description:
-      "Moon threat X can take the trick and nothing other than Q♠ beats W, but it did not play its lowest card other than Q♠.",
+      "Moon threat X can take the trick and nothing it may win with beats W, but it did not play its lowest card other than Q♠.",
   },
   "follow.queen-under-honour": {
     kind: "predicate",
@@ -391,7 +392,13 @@ export function playKind(d: PlayDecision): "lead" | "follow" | "discard" {
   return d.hand.some((c) => c.suit === led) ? "follow" : "discard";
 }
 
-/** §2.1 Moon threat: points that make the only point-holder a threat, and the bold run of tricks. */
+/**
+ * §2.1 Moon threat: points that make the only point-holder a threat, and the
+ * bold run of tricks. The same values as the CPU's `MOON_THREAT_POINTS` and
+ * `BOLD_TRICKS` (conservative/terms.ts), kept separate on purpose: the
+ * checker imports nothing from the CPU it checks, so a change to one must be
+ * made to the other (the rulebook suite fails until both agree).
+ */
 const THREAT_POINTS = 6;
 const THREAT_TRICKS = 5;
 
@@ -519,14 +526,30 @@ function prescribeFollow(d: PlayDecision, legal: readonly Card[]): Prescription 
   const spadesLed = c.led === "spades";
   const honourWinning = spadesLed && (same(w, KS) || same(w, AS));
 
-  // 1. P7: X can take the trick. Beat W with the highest card other than Q♠,
-  //    else play the lowest card other than Q♠.
+  // 1. P7: X can take the trick. Beat W with the highest card other than Q♠;
+  //    with none, Q♠ when it beats W and X cannot overtake it (X has played
+  //    to this trick, or no out card beats Q♠); else the lowest card other
+  //    than Q♠.
   if (X !== null && c.xCanTake) {
     const nonQ = without(legal, [QS]);
     const beaters = nonQ.filter((x) => rv(x) > rv(w));
+    const queenSafe =
+      has(legal, QS) &&
+      rv(QS) > rv(w) &&
+      (d.trick.some((t) => t.playerIndex === X) || c.view.above(QS) === 0);
     const forbidden = [
-      { cards: [QS].filter((x) => has(legal, x)), check: "follow.moon-guard-queen" as const },
+      {
+        cards: [QS].filter((x) => has(legal, x) && !queenSafe),
+        check: "follow.moon-guard-queen" as const,
+      },
     ];
+    if (!beaters.length && queenSafe) {
+      return {
+        expected: QS,
+        attributedTo: "P7-MOON-GUARD",
+        check: "follow.moon-guard-take",
+      };
+    }
     if (beaters.length) {
       return {
         expected: highest(beaters),

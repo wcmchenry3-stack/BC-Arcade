@@ -625,7 +625,86 @@ const R51_POS: Position = {
   points: [13, 0, 0, 0],
 };
 
+const R48_POS: Position = {
+  seat: 3,
+  trickNumber: 10,
+  hand: "KS 6C QS KC",
+  played: [
+    { lead: 3, cards: "2C 9C 3C AC" },
+    { lead: 2, cards: "8S 6S AS 9S" },
+    { lead: 0, cards: "JD 9D 10D 5D" },
+    { lead: 0, cards: "JS 4S 7H 10S" },
+    { lead: 0, cards: "AH 9H AD 8H" },
+    { lead: 0, cards: "KH 6H QC 4H" },
+    { lead: 0, cards: "QH 3H 2D 2H" },
+    { lead: 0, cards: "JH 5H 3D 5C" },
+    { lead: 0, cards: "10H 2S 4C 5S" },
+  ],
+  trick: [
+    [0, "8D"],
+    [1, "KD"],
+    [2, "4D"],
+  ],
+  heartsBroken: true,
+  points: [13, 0, 0, 0],
+};
+const R38_POS: Position = {
+  seat: 3,
+  trickNumber: 7,
+  hand: "QS 8S 3S 10S JS 5D 6D",
+  played: MOON_HISTORY,
+  trick: [[2, "KS"]],
+  heartsBroken: true,
+  points: [0, 13, 0, 0],
+};
+/** Q♠ beats the 10♠ led; whether X could still overtake it depends on A♠/K♠ and the seat order. */
+const QUEEN_TAKE = (played: string, trick: [number, string][], seat: number): Position => ({
+  seat,
+  trickNumber: 3,
+  hand: "QS 3S 7D 8D 9D 10D JD 2D 3D 4D 5D",
+  played: [
+    { lead: 0, cards: "2C AC 3C 4C" },
+    { lead: 1, cards: played },
+  ],
+  trick,
+  heartsBroken: true,
+  points: [0, 6, 0, 0],
+});
+
 const MOON: Case[] = [
+  {
+    id: "step 1a P7: Q♠ takes X's J♠ led to it when nothing else beats it (R53)",
+    pos: {
+      seat: 2,
+      trickNumber: 7,
+      hand: "QS 3S 7D 8D 9D 10D JD",
+      played: [
+        { lead: 0, cards: "2C AC 3C 4C" },
+        { lead: 1, cards: "AS 2S 4S KS" },
+        { lead: 1, cards: "KC 2H 5C 6C" },
+        { lead: 1, cards: "QC 3H 7C 8C" },
+        { lead: 1, cards: "JC 4H 9C 10C" },
+        { lead: 1, cards: "AH 5D 5H 6H" },
+      ],
+      trick: [[1, "JS"]],
+      heartsBroken: true,
+      points: [0, 6, 0, 0],
+    },
+    expected: "QS",
+    principle: "P7-MOON-GUARD",
+  },
+  {
+    id: "step 1a P7: X still to play, but A♠ and K♠ are played, so Q♠ takes the trick",
+    pos: QUEEN_TAKE("AS 2S 4S KS", [[3, "10S"]], 0),
+    expected: "QS",
+    principle: "P7-MOON-GUARD",
+  },
+  {
+    id: "step 1b P7: X still to play and A♠/K♠ out, so no Q♠: the lowest spade",
+    pos: QUEEN_TAKE("9D 2S 4S 6D", [[3, "10S"]], 0),
+    expected: "3S",
+    principle: "P7-MOON-GUARD",
+  },
   {
     id: "threat at 6 points: takes X's trick with Q♦ instead of ducking (R43)",
     pos: R43_POS,
@@ -708,29 +787,7 @@ const MOON: Case[] = [
   },
   {
     id: "discard 1b: X cannot take the trick, so Q♠ goes on it (R48)",
-    pos: {
-      seat: 3,
-      trickNumber: 10,
-      hand: "KS 6C QS KC",
-      played: [
-        { lead: 3, cards: "2C 9C 3C AC" },
-        { lead: 2, cards: "8S 6S AS 9S" },
-        { lead: 0, cards: "JD 9D 10D 5D" },
-        { lead: 0, cards: "JS 4S 7H 10S" },
-        { lead: 0, cards: "AH 9H AD 8H" },
-        { lead: 0, cards: "KH 6H QC 4H" },
-        { lead: 0, cards: "QH 3H 2D 2H" },
-        { lead: 0, cards: "JH 5H 3D 5C" },
-        { lead: 0, cards: "10H 2S 4C 5S" },
-      ],
-      trick: [
-        [0, "8D"],
-        [1, "KD"],
-        [2, "4D"],
-      ],
-      heartsBroken: true,
-      points: [13, 0, 0, 0],
-    },
+    pos: R48_POS,
     expected: "QS",
     principle: "P7-MOON-GUARD",
   },
@@ -927,8 +984,10 @@ describe("conservative CPU — moon threat judged from its own view (#4125)", ()
   ];
 
   it.each([
+    ["R38", R38_POS, "3S"],
     ["R43", R43_POS, "QD"],
     ["R47", R47_POS, "2D"],
+    ["R48", R48_POS, "QS"],
     ["R51", R51_POS, "AD"],
   ] as const)("%s: the same card whatever the other seats hold", (_id, pos, expected) => {
     for (const [, order] of deals) {
@@ -942,6 +1001,20 @@ describe("conservative CPU — moon threat judged from its own view (#4125)", ()
     // R43 with the six points on the CPU's own seat: no threat, so it ducks.
     const d = choosePlay(positionState({ ...R43_POS, points: [0, 0, 0, 6] }), R43_POS.seat);
     expect(name(d.card)).toBe("3D");
+    expect(d.principle).toBe("P1-DUCK");
+  });
+
+  it("never counts its own bold run as a threat: having won the first 5 tricks, it ducks", () => {
+    // Seat 3 won every trick of BOLD_PLAYED; here seat 3 is the CPU, following J♠.
+    const pos: Position = {
+      seat: 3,
+      trickNumber: 6,
+      hand: "KS 9S 4D 7S 10S 3H 3D 5H",
+      played: BOLD_PLAYED,
+      trick: [[0, "JS"]],
+    };
+    const d = choosePlay(positionState(pos), 3);
+    expect(name(d.card)).toBe("10S");
     expect(d.principle).toBe("P1-DUCK");
   });
 

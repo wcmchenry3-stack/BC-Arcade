@@ -144,10 +144,13 @@ function follow(v: View, legal: readonly Card[]): PlayDecision {
 }
 
 /**
- * Step 1, P7: a moon threat X can take this trick. Win it with the highest
- * led-suit card other than Q♠ that beats W (pointed trick or not, A♠/K♠
- * included); if none beats W, play the lowest led-suit card other than Q♠,
- * keeping the high cards that can win a trick from X later.
+ * Step 1, P7: a moon threat X can take this trick.
+ *  a. Win it with the highest led-suit card other than Q♠ that beats W
+ *     (pointed trick or not, A♠/K♠ included). With none, Q♠ itself when it
+ *     beats W and X cannot overtake it: X has already played to this trick,
+ *     or no out card beats Q♠. Taking the queen costs 13; a moon costs 26.
+ *  b. Otherwise play the lowest led-suit card other than Q♠, keeping the high
+ *     cards that can win a trick from X later.
  */
 function moonFollow({ v, suit, w }: Follow): PlayDecision | undefined {
   const x = moonThreat(v);
@@ -155,8 +158,20 @@ function moonFollow({ v, suit, w }: Follow): PlayDecision | undefined {
   const others = without(suit, isQueenOfSpades);
   const take = highest(others.filter((c) => rankValue(c) > rankValue(w.card)));
   if (take) return pick(take, "P7-MOON-GUARD", "it takes the trick from the moon threat.");
+  const queen = suit.find(isQueenOfSpades);
+  if (queen && rankValue(queen) > rankValue(w.card) && queenStopsX(v, x, queen)) {
+    return pick(
+      queen,
+      "P7-MOON-GUARD",
+      "it takes the trick with the queen: 13 costs less than a moon."
+    );
+  }
   return pick(lowest(others)!, "P7-MOON-GUARD", "it gives the threat its lowest card.");
 }
+
+/** X cannot overtake Q♠: X has already played to this trick, or no out card beats it. */
+const queenStopsX = (v: View, x: number, queen: Card): boolean =>
+  v.trick.some((t) => t.playerIndex === x) || above(v, queen) === 0;
 
 /** Step 2, P5: spades led, the CPU holds Q♠ and W is A♠/K♠: Q♠ cannot win; drop it. */
 function queenUnderHonour({ v, suit, w, spadesLed }: Follow): PlayDecision | undefined {

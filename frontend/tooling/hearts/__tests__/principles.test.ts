@@ -195,6 +195,7 @@ describe("the story's required violations", () => {
     ["Q♠ dropped on X's winning A♠ (P7, follow)", "R30", "QS", "follow.moon-guard-queen"],
     ["Q♠ discarded where X can overtake (P7, discard)", "R39", "QS", "discard.moon-guard-point"],
     ["ducked under a 6-point threat instead of taking (P7)", "R43", "3D", "follow.moon-guard-take"],
+    ["Q♠ not used to take a trick X cannot overtake (P7)", "R53", "3S", "follow.moon-guard-take"],
     ["ducked under a bold threat instead of taking (P7)", "R45", "10S", "follow.moon-guard-take"],
     ["Q♠ already in X's trick, still not taken (P7)", "R46", "9S", "follow.moon-guard-take"],
     ["a low heart discarded onto X's trick (P7)", "R47", "2H", "discard.moon-guard-point"],
